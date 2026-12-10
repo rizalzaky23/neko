@@ -43,7 +43,6 @@ body {
 
 a[href],
 button:not(:disabled),
-select:not(:disabled),
 summary,
 label[for] {
   cursor: pointer;
@@ -118,7 +117,7 @@ button {
   color: var(--ink-2);
 }
 
-/* Layout: 1 kolom di HP dan tablet, panggung + kolom kontrol di laptop booth */
+/* Layout: 1 kolom di HP, kolom lebar di tablet, 2 kolom di laptop booth */
 .layout {
   flex: 1;
   width: 100%;
@@ -133,154 +132,8 @@ button {
 .stage {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-/* Slide adalah satu-satunya permukaan yang diangkat (bayangan): ia layar presentasi */
-.screen {
-  position: relative;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--muted-fill);
-  box-shadow: 0 10px 28px -12px rgba(26, 26, 24, 0.3);
-}
-
-.slide {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1600 / 899;
-}
-
-/* HP dan tablet: kontrol slide satu baris penuh, teks dan Neko berdampingan di bawahnya.
-   Laptop: Neko berdiri di depan pojok kanan bawah layar, menimpa area nomor halaman saja. */
-.stage-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "bar bar"
-    "convo neko";
-  align-items: start;
-  gap: 10px 8px;
-}
-
-.stage-bottom .deck-bar {
-  grid-area: bar;
-}
-
-.stage-bottom .convo {
-  grid-area: convo;
-}
-
-.stage-bottom .neko {
-  grid-area: neko;
-  position: relative;
-  z-index: 1;
-  width: 96px;
-}
-
-.deck-bar {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-
-.deck-icon {
-  width: 44px;
-  height: 44px;
-  display: inline-grid;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: var(--chip);
-  color: var(--navy);
-}
-
-.deck-play {
-  flex: 1 1 auto;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 2px solid var(--navy);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--navy);
-  font-weight: 900;
-}
-
-.deck-play.is-playing {
-  background: var(--navy);
-  color: #ffffff;
-}
-
-.deck-icon:hover:not(:disabled),
-.deck-play:hover:not(:disabled) {
-  background: #d5e1ee;
-  color: var(--navy);
-}
-
-.deck-icon:active:not(:disabled),
-.deck-play:active:not(:disabled) {
-  background: #c3d4e6;
-}
-
-.deck-icon:disabled {
-  background: var(--bubble);
-  color: var(--ink-2);
-}
-
-.deck-count {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: var(--ink-2);
-  margin-right: auto;
-  white-space: nowrap;
-}
-
-.deck-toggle {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--chip);
-  color: var(--navy);
-  font-weight: 800;
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-
-.deck-toggle:hover {
-  background: #d5e1ee;
-}
-
-.deck-toggle:active {
-  background: #c3d4e6;
-}
-
-.deck-toggle[aria-pressed="false"] {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--line);
-  color: var(--ink-2);
-}
-
-/* Layar penuh untuk proyektor: slide sebesar mungkin, kendali tetap terlihat */
-.stage:fullscreen {
-  background: var(--bg);
-  padding: 24px 32px;
-  justify-content: center;
-  overflow: auto;
-}
-
-.stage:fullscreen > * {
-  width: min(100%, calc((100dvh - 220px) * 1600 / 899));
-  margin-inline: auto;
-}
-
-.stage:fullscreen .stage-bottom .neko {
-  width: 150px;
-  margin-top: -60px;
+  gap: 18px;
 }
 
 .controls {
@@ -307,7 +160,7 @@ button {
   align-self: flex-start;
   padding: 14px 20px;
   background: var(--bubble);
-  border-radius: 20px 6px 20px 20px;
+  border-radius: 20px 20px 20px 6px;
   box-shadow: 0 10px 24px -18px rgba(26, 26, 24, 0.35);
   font-size: 1.125rem;
   line-height: 1.5;
@@ -406,13 +259,6 @@ button {
   color: var(--error);
 }
 
-.voice-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
 .voice-label {
   font-size: 0.9rem;
   font-weight: 800;
@@ -421,7 +267,6 @@ button {
 
 .voice-select {
   min-height: 48px;
-  min-width: 0;
   padding: 0 12px;
   border: 2px solid var(--line);
   border-radius: 14px;
@@ -429,10 +274,6 @@ button {
   color: var(--ink);
   font: inherit;
   font-size: 1rem;
-}
-
-.voice-select:hover {
-  border-color: var(--navy);
 }
 
 /* Tombol bicara: bayangan datar 4px seperti tombol START gospeak, ditekan = turun */
@@ -641,55 +482,50 @@ button {
   margin-top: 16px;
 }
 
-/* Tablet: slide lebih lebar, Neko lebih besar */
+/* Tablet: kolom lebih lega, Neko lebih besar */
 @media (min-width: 640px) {
   .layout {
-    max-width: 760px;
-    padding-top: 12px;
+    max-width: 600px;
+    padding-top: 16px;
     gap: 22px;
   }
 
-  .stage-bottom .neko {
-    width: 132px;
+  .neko {
+    width: 200px;
   }
 
   .top {
-    max-width: 760px;
+    max-width: 600px;
   }
 }
 
-/* Laptop booth: panggung slide di kiri, kontrol tanya-jawab di kanan */
+/* Laptop booth: Neko + percakapan di kiri, kontrol di kanan */
 @media (min-width: 1000px) {
   .layout {
-    max-width: 1360px;
+    max-width: 1120px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-    align-items: start;
-    column-gap: 40px;
-    padding: 8px 40px 24px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    align-items: center;
+    column-gap: 64px;
+    padding: 24px 40px 32px;
   }
 
-  .stage-bottom {
-    grid-template-areas:
-      "bar neko"
-      "convo neko";
+  .stage {
+    gap: 24px;
   }
 
-  .deck-play {
-    flex: 0 0 auto;
+  .neko {
+    width: 260px;
   }
 
-  .stage-bottom .neko {
-    width: 168px;
-    margin-top: -70px;
-  }
-
-  .controls .headline {
-    font-size: 1.6rem;
+  .bubble--neko {
+    font-size: 1.25rem;
+    line-height: 1.45;
+    padding: 18px 24px;
   }
 
   .top {
-    max-width: 1360px;
-    padding: 16px 40px;
+    max-width: 1120px;
+    padding: 20px 40px;
   }
 }
