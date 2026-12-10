@@ -1,0 +1,7 @@
+.env
+.git
+.github
+.antislop-pixel
+node_modules
+*.md
+!knowledge/*.md

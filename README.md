@@ -54,6 +54,23 @@ Server mengubah angka dan simbol menjadi ucapan sebelum dikirim ke TTS. Contohny
 
 Naskah tiap slide ada di `public/slides/deck.json` (`file`, `title`, `narration`). Gambar slide (`slide-01.webp` sampai `slide-17.webp`) dirender dari PDF Canva. Kalau slide berubah, ekspor ulang gambarnya dan sesuaikan naskahnya.
 
+## Deploy ke server
+
+Neko berjalan di server sebagai container Docker `neko` di `/home/rizal/neko`, port 3010 (port 3000 sudah dipakai aplikasi lain). `.env` di server diisi manual dan tidak pernah ikut di-commit.
+
+Setiap push ke `main` menjalankan `.github/workflows/deploy.yml`: GitHub Actions masuk lewat Cloudflare Tunnel (`ssh.rizalzaky.cloud`), menarik kode terbaru, menjalankan `docker compose up -d --build`, lalu mengecek `/api/health`. Bisa juga dijalankan manual dari tab Actions (Run workflow).
+
+Secrets yang dibutuhkan di repo:
+
+| Secret | Isi |
+|---|---|
+| `SSH_PRIVATE_KEY` | Kunci privat khusus deploy Neko (kunci publiknya ada di `~/.ssh/authorized_keys` server) |
+| `SSH_KNOWN_HOSTS` | Host key server, supaya Actions menolak server palsu |
+| `SSH_HOST` | `ssh.rizalzaky.cloud` |
+| `SSH_USER` | `rizal` |
+
+Deploy manual di server: `cd ~/neko && git pull && docker compose up -d --build`.
+
 ## Mengubah isi pengetahuan Neko
 
 - `knowledge/persona.md`: karakter, nada bicara, dan aturan ketat Neko.

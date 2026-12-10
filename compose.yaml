@@ -1,0 +1,12 @@
+services:
+  neko:
+    build: .
+    image: neko:latest
+    container_name: neko
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "3000"
+    # Port 3000 di server sudah dipakai aplikasi lain, jadi Neko dibuka di 3010.
+    ports:
+      - "3010:3000"

@@ -1,0 +1,84 @@
+name: Deploy Neko
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-neko
+  cancel-in-progress: true
+
+env:
+  DEPLOY_PATH: /home/rizal/neko
+  APP_PORT: "3010"
+
+jobs:
+  deploy:
+    name: Deploy ke server lewat Cloudflare Tunnel
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install cloudflared
+        run: |
+          curl -fsSL -o /tmp/cloudflared \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          sudo install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared
+          cloudflared --version
+
+      - name: Siapkan SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $SSH_HOST
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 20
+            ProxyCommand cloudflared access ssh --hostname %h
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Tarik kode terbaru dan bangun ulang container
+        run: |
+          ssh deploy-target "
+            set -euo pipefail
+            cd $DEPLOY_PATH
+            test -f .env || { echo '.env belum ada di server'; exit 1; }
+            git fetch --depth=1 origin main
+            git reset --hard origin/main
+            docker compose up -d --build --remove-orphans
+            docker image prune -f >/dev/null
+          "
+
+      - name: Cek Neko hidup
+        run: |
+          ssh deploy-target "
+            for i in \$(seq 1 20); do
+              if curl -fsS http://127.0.0.1:$APP_PORT/api/health; then exit 0; fi
+              sleep 2
+            done
+            docker compose -f $DEPLOY_PATH/compose.yaml logs --tail=40
+            exit 1
+          "
+
+      - name: Ringkasan
+        if: success()
+        run: |
+          {
+            echo "## Neko berhasil di-deploy"
+            echo "Commit: \`${{ github.sha }}\`"
+            echo "Port di server: $APP_PORT"
+            echo "Waktu: $(date -u '+%Y-%m-%d %H:%M UTC')"
+          } >> "$GITHUB_STEP_SUMMARY"
