@@ -47,6 +47,15 @@ const SYSTEM_PROMPT = [
   readFileSync(join(ROOT, "knowledge/materi.md"), "utf8"),
 ].join("\n\n");
 
+// Judul slide, supaya "slide ini" dalam pertanyaan pengunjung bisa dipahami.
+const DECK = JSON.parse(readFileSync(join(ROOT, "public/slides/deck.json"), "utf8"));
+
+function slideContext(n) {
+  const slide = Number.isInteger(n) ? DECK[n - 1] : null;
+  if (!slide) return "";
+  return `\n\nKONTEKS SAAT INI: layar booth sedang menampilkan slide ${n} dari ${DECK.length}, berjudul "${slide.title}". Kalau pengunjung menyebut "slide ini", "ini", atau "yang di layar", maksudnya slide tersebut.`;
+}
+
 const MAX_TURNS = 8;
 const MAX_CHARS = 1000;
 
@@ -56,6 +65,8 @@ const MIME = {
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
+  ".json": "application/json; charset=utf-8",
   ".ico": "image/x-icon",
 };
 
@@ -95,21 +106,46 @@ function cleanMessages(raw) {
   return msgs;
 }
 
-/* Intonasi: rapikan teks sebelum dikirim ke TTS.
-   - Angka desimal "0,690" dibiarkan, karena Edge/Google TTS id-ID sudah
-     membacanya dengan benar; jangan ubah koma menjadi titik.
-   - Singkatan umum diucapkan per huruf, bukan sebagai kata.
-   - Tambah spasi setelah koma/titik dua yang hilang supaya ada jeda. */
+/* Ubah teks tulisan menjadi teks ucapan, seperti presentator membacakan angka:
+   "0,690" -> "0 koma 6 9 0" (nol koma enam sembilan nol), "58,7%" -> "58 koma 7 persen",
+   "−0,026" -> "minus ...", "1,283 – 2,753" -> "... sampai ...", "X1.4" -> "X 1 titik 4",
+   simbol statistik jadi kata, dan singkatan dieja per huruf. Teks di layar tidak berubah. */
+const SPELLED = ["SEM", "UPN", "MSPD", "VIF", "DWLS", "ML", "SE", "CI", "VAF", "SI"];
+const SYMBOLS = [
+  [/R²/g, "R kuadrat"],
+  [/β/g, " beta "],
+  [/α/g, " alfa "],
+  [/[→⇒]/g, " ke "],
+  [/×/g, " kali "],
+  [/≥/g, " lebih dari atau sama dengan "],
+  [/≤/g, " kurang dari atau sama dengan "],
+  [/</g, " kurang dari "],
+  [/>/g, " lebih dari "],
+  [/=/g, " sama dengan "],
+];
+
 function prepareSpeechText(text) {
-  return text
-    .replace(/[*_#`>|~]/g, "")
-    .replace(/\bSEM\b/g, "S E M")
-    .replace(/\bUPN\b/g, "U P N")
-    .replace(/\bMSPD\b/g, "M S P D")
-    .replace(/\bColab\b/g, "Kolab")
-    .replace(/([,;:])(?=\S)/g, "$1 ")
-    .replace(/\s+/g, " ")
-    .trim();
+  let t = text.replace(/[*_#`|~]/g, "");
+  t = t.replace(/(\d)\s*[–-]\s*(?=\d)/g, "$1 sampai ");
+  t = t.replace(/(^|[\s([;])[−–-](?=\d)/g, "$1minus ");
+  for (const [pattern, word] of SYMBOLS) t = t.replace(pattern, word);
+  t = t.replace(/(\d)\s*%/g, "$1 persen");
+  t = t.replace(/\bX(\d)\.(\d)\b/g, "X $1 titik $2");
+  t = t.replace(/\b([XHa])(\d)\b/g, "$1 $2");
+  t = t.replace(/(\d+),(\d+)/g, (_, whole, frac) => `${whole} koma ${frac.split("").join(" ")}`);
+  t = t.replace(new RegExp(`\\b(${SPELLED.join("|")})\\b`, "g"), (m) => m.split("").join(" "));
+  t = t.replace(/\bColab\b/g, "Kolab");
+  t = t.replace(/([,;:])(?=[^\s\d])/g, "$1 ");
+  return t.replace(/\s+/g, " ").trim();
+}
+
+// Naskah presentasi diputar berulang di booth; audio yang sama tidak perlu diminta lagi.
+const ttsCache = new Map();
+const TTS_CACHE_MAX = 300;
+
+function cacheAudio(key, audio) {
+  ttsCache.set(key, audio);
+  if (ttsCache.size > TTS_CACHE_MAX) ttsCache.delete(ttsCache.keys().next().value);
 }
 
 async function handleTts(req, res) {
@@ -133,8 +169,13 @@ async function handleTts(req, res) {
   const voice = TTS_VOICE;
 
   try {
-    const parts = await Promise.all(chunkText(text, TTS_CHUNK_CHARS).map((chunk) => synthesize(chunk, model, voice)));
-    const audio = Buffer.concat(parts);
+    const key = `${model}|${voice}|${text}`;
+    let audio = ttsCache.get(key);
+    if (!audio) {
+      const parts = await Promise.all(chunkText(text, TTS_CHUNK_CHARS).map((chunk) => synthesize(chunk, model, voice)));
+      audio = Buffer.concat(parts);
+      cacheAudio(key, audio);
+    }
     res.writeHead(200, {
       "Content-Type": "audio/mpeg",
       "Content-Length": audio.length,
@@ -218,8 +259,11 @@ async function handleChat(req, res) {
     return sendJson(res, 503, { error: "Server belum diatur: isi NEKO_MODEL di file .env." });
   }
   let messages;
+  let context = "";
   try {
-    messages = cleanMessages(JSON.parse(await readBody(req)).messages);
+    const body = JSON.parse(await readBody(req));
+    messages = cleanMessages(body.messages);
+    context = slideContext(body.slide);
   } catch {
     messages = null;
   }
@@ -237,7 +281,7 @@ async function handleChat(req, res) {
         temperature: 0.3,
         max_tokens: 300,
         stream: false,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+        messages: [{ role: "system", content: SYSTEM_PROMPT + context }, ...messages],
       }),
       signal: AbortSignal.timeout(45_000),
     });

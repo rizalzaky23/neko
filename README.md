@@ -34,25 +34,48 @@ Neko membacakan jawaban dengan suara neural dari 9router (`/audio/speech`). Di 9
 
 `.env` tidak ikut di-commit.
 
+## Mode presentasi
+
+Slide tampil di panggung dan Neko berdiri di depannya. Tekan **Mulai presentasi**, lalu Neko membawakan ke-17 slide satu per satu. Teks yang sedang diucapkan tampil di gelembung.
+
+- Kalau pengunjung bertanya (lewat mikrofon, ketikan, atau contoh pertanyaan), presentasi berhenti. Neko menjawab dengan konteks slide yang sedang tampil, berkata "Baik, kita lanjutkan presentasinya.", lalu melanjutkan dari kalimat tempat ia terpotong. Kalau jawaban dihentikan atau gagal, presentasi lanjut sendiri setelah 15 detik.
+- **Ulangi otomatis** (aktif sejak awal): setelah slide 17, presentasi kembali ke slide 1. Cocok untuk booth tanpa penjaga.
+- **Layar penuh**: slide dan Neko saja, untuk proyektor atau TV.
+- Panah kiri dan kanan di keyboard mengganti slide.
+
+Tempo dan intonasi: 9router mengabaikan `speed`, `rate`, `pitch`, dan SSML untuk Edge TTS, jadi `NEKO_TTS_SPEED` tidak berpengaruh pada suara Edge. Sebagai gantinya, tempo diatur di halaman lewat konstanta `TEMPO` di awal `public/app.js`:
+
+- Kecepatan putar 0,95. Sedikit lebih lambat dari bawaan, dan nadanya tidak berubah.
+- Jeda napas 450 ms antar kalimat, dan 900 ms setelah pertanyaan retoris.
+- Diam 800 ms setelah slide berganti, supaya penonton sempat melihat slidenya.
+- Jeda 1,4 detik sebelum pindah slide.
+
+Server mengubah angka dan simbol menjadi ucapan sebelum dikirim ke TTS. Contohnya, "0,690" dibaca "nol koma enam sembilan nol", "58,7%" dibaca "lima puluh delapan koma tujuh persen", "β" jadi "beta", "−0,026" jadi "minus...", dan "VIF" dieja per huruf. Teks di layar tidak berubah. Audio yang sudah pernah dibuat disimpan di memori server, jadi putaran kedua presentasi tidak meminta ulang ke 9router.
+
+Naskah tiap slide ada di `public/slides/deck.json` (`file`, `title`, `narration`). Gambar slide (`slide-01.webp` sampai `slide-17.webp`) dirender dari PDF Canva. Kalau slide berubah, ekspor ulang gambarnya dan sesuaikan naskahnya.
+
 ## Mengubah isi pengetahuan Neko
 
 - `knowledge/persona.md`: karakter, nada bicara, dan aturan ketat Neko.
 - `knowledge/materi.md`: seluruh isi slide Canva dan notebook Colab. Neko hanya menjawab dari file ini. Kalau slide berubah, perbarui file ini lalu restart server.
+- `public/slides/deck.json`: naskah presentasi per slide.
 
 ## Struktur
 
 ```
-server.js            server Node tanpa dependency: file statis + /api/chat ke 9router
+server.js            server Node tanpa dependency: file statis, /api/chat dan /api/tts ke 9router
 knowledge/           persona dan materi (system prompt)
 public/index.html    halaman Neko
 public/styles.css    gaya, token dari design.md
-public/app.js        mikrofon (SpeechRecognition), suara (speechSynthesis), status
+public/app.js        presentasi, mikrofon (SpeechRecognition), suara per kalimat, status
+public/slides/       gambar slide dan naskah presentasi (deck.json)
 design.md            arah visual, diukur dari gospeak.gg dan disesuaikan ke warna deck
 ```
 
 ## Kontrol di halaman
 
-- **Tekan untuk bicara**: mulai mendengar. Tekan **Selesai bicara** setelah bertanya.
+- **Mulai presentasi / Jeda / Lanjutkan presentasi**, panah sebelumnya dan berikutnya: kendali slide.
+- **Tekan untuk bicara** (saat presentasi berjalan: **Tekan untuk bertanya**): mulai mendengar. Tekan **Selesai bicara** setelah bertanya.
 - **Hentikan suara**: memotong Neko yang sedang menjawab.
 - **Suara: aktif/mati**: mematikan suara, jawaban tetap tampil di gelembung.
 - **Tentang**: sumber materi dan nama tim.
