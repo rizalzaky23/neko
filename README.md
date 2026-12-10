@@ -23,6 +23,14 @@ Untuk dipakai dari perangkat lain (misalnya tablet di booth), mikrofon hanya dii
 | `NEKO_API_KEY` | API key 9router |
 | `NEKO_MODEL` | Model di 9router. Sudah diuji: `kr/claude-haiku-4.5` (jawaban 1-4 detik) |
 | `PORT` | Port server, bawaan 3000 |
+| `NEKO_TTS_MODEL` | Suara neural bawaan. Bawaan: `edge-tts/id-ID-ArdiNeural` |
+| `NEKO_TTS_VOICES` | Pilihan di dropdown "Suara Neko", format `id\|label,id\|label`. Halaman hanya boleh memakai suara di daftar ini |
+| `NEKO_TTS_BASE`, `NEKO_TTS_KEY` | Opsional, bila TTS memakai alamat atau key yang berbeda dari jawaban |
+| `NEKO_TTS_SPEED` | Kecepatan bicara, bawaan 1 |
+
+### Suara
+
+Neko membacakan jawaban dengan suara neural dari 9router (`/audio/speech`). Di 9router saat diuji, suara Bahasa Indonesia yang tersedia adalah `edge-tts/id-ID-ArdiNeural` (pria) dan `edge-tts/id-ID-GadisNeural` (wanita), masing-masing 3-4 detik per jawaban. Kalau suara neural gagal, Neko otomatis memakai suara bawaan browser. Pilihan suara di halaman disimpan di browser itu.
 
 `.env` tidak ikut di-commit.
 

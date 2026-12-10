@@ -58,57 +58,170 @@ function showVisitor(text) {
   visitorText.hidden = !text;
 }
 
-/* Suara */
+/* Suara: utama suara neural lewat server (/api/tts ke 9router).
+   Kalau server belum diatur atau gagal, jatuh kembali ke suara browser. */
 let voice = null;
+let audioEl = null;
+let audioUrl = "";
+// Naik setiap kali ucapan dimulai atau dihentikan; ucapan lama yang
+// datang terlambat diabaikan supaya dua suara tidak tumpang tindih.
+let speechId = 0;
+let ttsVoice = localStorage.getItem("nekoTtsVoice") || "";
+const voiceSelect = $("voiceSelect");
+
+// Dipakai kalau /api/voices tidak bisa dihubungi. Hanya dua suara id-ID
+// Edge TTS yang tersedia di 9router saat diuji.
+const RECOMMENDED_VOICES = [
+  { id: "edge-tts/id-ID-ArdiNeural", label: "Ardi (pria)" },
+  { id: "edge-tts/id-ID-GadisNeural", label: "Gadis (wanita)" },
+];
+
 function pickVoice() {
   const voices = speechSynthesis.getVoices();
-  voice = voices.find((v) => v.lang === "id-ID") || voices.find((v) => v.lang.startsWith("id")) || null;
+  voice = voices.find((v) => v.lang === "id-ID" && /google/i.test(v.name))
+    || voices.find((v) => v.lang === "id-ID")
+    || voices.find((v) => v.lang.startsWith("id"))
+    || null;
 }
 if (canSpeak) {
   pickVoice();
   speechSynthesis.addEventListener("voiceschanged", pickVoice);
 }
 
+async function loadVoices() {
+  if (!voiceSelect) return;
+  let list = RECOMMENDED_VOICES;
+  try {
+    const res = await fetch("/api/voices");
+    const data = await res.json().catch(() => ({}));
+    if (Array.isArray(data.voices) && data.voices.length) {
+      list = data.voices.filter((v) => v && v.id).map((v) => ({ id: v.id, label: v.label || v.id }));
+    }
+    if (!ttsVoice && data.default) ttsVoice = data.default;
+  } catch { /* pakai daftar rekomendasi */ }
+  voiceSelect.innerHTML = "";
+  for (const v of list) {
+    const opt = document.createElement("option");
+    opt.value = v.id;
+    opt.textContent = v.label;
+    voiceSelect.appendChild(opt);
+  }
+  // Pilihan lama di localStorage bisa sudah tidak ada di daftar.
+  voiceSelect.value = list.some((v) => v.id === ttsVoice) ? ttsVoice : list[0]?.id || "";
+  ttsVoice = voiceSelect.value;
+  voiceSelect.addEventListener("change", () => {
+    ttsVoice = voiceSelect.value;
+    localStorage.setItem("nekoTtsVoice", ttsVoice);
+  });
+}
+loadVoices();
+
 function toSpeech(text) {
   return text.replace(/[*_#`>|~]/g, "").replace(/\s+/g, " ").trim();
 }
 
-function speak(text) {
-  if (!soundOn || !canSpeak) {
+function stopAudio() {
+  if (audioEl) {
+    // Lepas handler dulu: mengosongkan src memicu "error", dan tanpa ini
+    // tombol Hentikan suara malah memulai suara browser.
+    audioEl.onended = null;
+    audioEl.onerror = null;
+    audioEl.pause();
+    audioEl.removeAttribute("src");
+    audioEl = null;
+  }
+  if (audioUrl) {
+    URL.revokeObjectURL(audioUrl);
+    audioUrl = "";
+  }
+}
+
+function stopAllSpeech() {
+  speechId += 1;
+  stopAudio();
+  if (canSpeak) speechSynthesis.cancel();
+}
+
+function finishSpeaking(id) {
+  if (id !== speechId || state !== "speaking") return;
+  stopAudio();
+  setState("idle");
+  setStatus(IDLE_STATUS);
+}
+
+// Fallback: suara browser, dibacakan kalimat demi kalimat (bukan sekaligus),
+// supaya ada jeda dan Chrome tidak memotong ucapan panjang.
+function speakBrowser(text, id) {
+  if (!canSpeak) {
     setState("idle");
     setStatus(IDLE_STATUS);
     return;
   }
-  speechSynthesis.cancel();
-  // Chrome memotong ucapan panjang, jadi dibacakan per kalimat.
   const parts = toSpeech(text).match(/[^.!?]+[.!?]*/g) || [text];
   setState("speaking");
   setStatus("Neko sedang menjawab. Tekan tombol untuk menghentikan suara.");
-  parts.forEach((part, i) => {
-    const u = new SpeechSynthesisUtterance(part.trim());
+  let i = 0;
+  const next = () => {
+    if (id !== speechId) return;
+    if (i >= parts.length) return finishSpeaking(id);
+    const u = new SpeechSynthesisUtterance(parts[i].trim());
+    i += 1;
     u.lang = "id-ID";
     if (voice) u.voice = voice;
-    u.rate = 0.95;
-    u.pitch = 0.95;
-    if (i === parts.length - 1) {
-      u.onend = () => {
-        if (state === "speaking") {
-          setState("idle");
-          setStatus(IDLE_STATUS);
-        }
-      };
-    }
+    u.rate = 1;
+    u.pitch = 1;
+    u.onend = () => setTimeout(next, 180); // jeda antar kalimat
     u.onerror = (e) => {
-      if (e.error === "interrupted" || e.error === "canceled") return;
+      if (id !== speechId || e.error === "interrupted" || e.error === "canceled") return;
       setState("idle");
       setStatus("Suara tidak bisa diputar, tapi jawabannya ada di gelembung.", true);
     };
     speechSynthesis.speak(u);
-  });
+  };
+  next();
+}
+
+async function speak(text) {
+  stopAllSpeech();
+  const id = speechId;
+  const clean = toSpeech(text);
+  if (!soundOn || !clean) {
+    setState("idle");
+    setStatus(IDLE_STATUS);
+    return;
+  }
+  setStatus("Neko bersiap menjawab dengan suara.");
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: clean, model: ttsVoice || undefined }),
+    });
+    if (!res.ok) throw new Error("tts unavailable");
+    const blob = await res.blob();
+    if (!blob.size) throw new Error("tts empty");
+    if (id !== speechId) return;
+    audioUrl = URL.createObjectURL(blob);
+    audioEl = new Audio(audioUrl);
+    audioEl.onended = () => finishSpeaking(id);
+    audioEl.onerror = () => {
+      if (id !== speechId) return;
+      stopAudio();
+      speakBrowser(text, id);
+    };
+    setState("speaking");
+    setStatus("Neko sedang menjawab. Tekan tombol untuk menghentikan suara.");
+    await audioEl.play();
+    return;
+  } catch {
+    if (id !== speechId) return;
+    stopAudio();
+  }
+  speakBrowser(text, id);
 }
 
 function stopSpeaking() {
-  if (canSpeak) speechSynthesis.cancel();
+  stopAllSpeech();
   setState("idle");
   setStatus(IDLE_STATUS);
 }
@@ -117,7 +230,7 @@ function stopSpeaking() {
 async function ask(question) {
   const q = question.trim();
   if (!q || state === "thinking") return;
-  if (canSpeak) speechSynthesis.cancel();
+  stopAllSpeech();
 
   showVisitor(q);
   history.push({ role: "user", content: q });
@@ -151,7 +264,7 @@ async function ask(question) {
 
 /* Mikrofon */
 function startListening() {
-  if (canSpeak) speechSynthesis.cancel();
+  stopAllSpeech();
   heard = "";
   recognition = new Recognition();
   recognition.lang = "id-ID";

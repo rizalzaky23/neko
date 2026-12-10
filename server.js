@@ -14,6 +14,33 @@ const API_BASE = (process.env.NEKO_API_BASE || "http://localhost:20128/v1").repl
 const API_KEY = process.env.NEKO_API_KEY || "";
 const MODEL = process.env.NEKO_MODEL || "";
 
+// Suara neural lewat 9router (/v1/audio/speech). Di 9router, `model` adalah ID suara.
+const TTS_BASE = (process.env.NEKO_TTS_BASE || API_BASE).replace(/\/+$/, "");
+const TTS_KEY = process.env.NEKO_TTS_KEY || API_KEY;
+const TTS_MODEL = process.env.NEKO_TTS_MODEL || "edge-tts/id-ID-ArdiNeural";
+const TTS_VOICE = process.env.NEKO_TTS_VOICE || "";
+const TTS_SPEED = Number(process.env.NEKO_TTS_SPEED || 1);
+const TTS_MAX_CHARS = 2000;
+const TTS_CHUNK_CHARS = 180;
+
+// Hanya suara di daftar ini yang boleh diminta halaman, supaya key 9router
+// tidak bisa dipakai untuk model lain. Format NEKO_TTS_VOICES: "id|label,id|label".
+const TTS_VOICES = parseVoices(
+  process.env.NEKO_TTS_VOICES ||
+    "edge-tts/id-ID-ArdiNeural|Ardi (pria),edge-tts/id-ID-GadisNeural|Gadis (wanita)",
+);
+if (!TTS_VOICES.some((v) => v.id === TTS_MODEL)) TTS_VOICES.unshift({ id: TTS_MODEL, label: TTS_MODEL });
+
+function parseVoices(spec) {
+  return spec
+    .split(",")
+    .map((item) => {
+      const [id, label] = item.split("|").map((s) => s.trim());
+      return id ? { id, label: label || id } : null;
+    })
+    .filter(Boolean);
+}
+
 const SYSTEM_PROMPT = [
   readFileSync(join(ROOT, "knowledge/persona.md"), "utf8"),
   "=== MATERI PROYEK ===",
@@ -66,6 +93,124 @@ function cleanMessages(raw) {
     .slice(-MAX_TURNS);
   if (!msgs.length || msgs[msgs.length - 1].role !== "user") return null;
   return msgs;
+}
+
+/* Intonasi: rapikan teks sebelum dikirim ke TTS.
+   - Angka desimal "0,690" dibiarkan, karena Edge/Google TTS id-ID sudah
+     membacanya dengan benar; jangan ubah koma menjadi titik.
+   - Singkatan umum diucapkan per huruf, bukan sebagai kata.
+   - Tambah spasi setelah koma/titik dua yang hilang supaya ada jeda. */
+function prepareSpeechText(text) {
+  return text
+    .replace(/[*_#`>|~]/g, "")
+    .replace(/\bSEM\b/g, "S E M")
+    .replace(/\bUPN\b/g, "U P N")
+    .replace(/\bMSPD\b/g, "M S P D")
+    .replace(/\bColab\b/g, "Kolab")
+    .replace(/([,;:])(?=\S)/g, "$1 ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function handleTts(req, res) {
+  if (!TTS_MODEL) {
+    return sendJson(res, 503, { error: "Suara neural belum diatur: isi NEKO_TTS_MODEL di file .env." });
+  }
+  let body;
+  try {
+    body = JSON.parse(await readBody(req));
+  } catch {
+    return sendJson(res, 400, { error: "Permintaan suara tidak terbaca." });
+  }
+  const text = prepareSpeechText(String(body?.text || ""));
+  if (!text) return sendJson(res, 400, { error: "Tidak ada teks untuk dibacakan." });
+  if (text.length > TTS_MAX_CHARS) {
+    return sendJson(res, 400, { error: "Teks terlalu panjang untuk satu kali bacaan." });
+  }
+  // Suara dari halaman dipakai hanya kalau ada di daftar; selain itu pakai .env.
+  const requested = String(body?.model || "").trim();
+  const model = TTS_VOICES.some((v) => v.id === requested) ? requested : TTS_MODEL;
+  const voice = TTS_VOICE;
+
+  try {
+    const parts = await Promise.all(chunkText(text, TTS_CHUNK_CHARS).map((chunk) => synthesize(chunk, model, voice)));
+    const audio = Buffer.concat(parts);
+    res.writeHead(200, {
+      "Content-Type": "audio/mpeg",
+      "Content-Length": audio.length,
+      "Cache-Control": "no-store",
+    });
+    res.end(audio);
+  } catch (err) {
+    console.error("[neko] tts failed:", err.message);
+    sendJson(res, 502, { error: "Layanan suara tidak bisa dihubungi. Cek 9router dan NEKO_TTS_MODEL." });
+  }
+}
+
+// 9router menolak (502) input Edge TTS di atas sekitar 200 karakter, jadi teks
+// dipecah per kalimat lalu MP3 tiap potongan disambung. Format MP3 Edge TTS
+// sama untuk semua potongan, jadi hasil sambungan bisa diputar sebagai satu file.
+function chunkText(text, max) {
+  const pieces = [];
+  for (const sentence of text.match(/[^.!?]+[.!?]*\s*/g) || [text]) {
+    if (sentence.length <= max) {
+      pieces.push(sentence);
+      continue;
+    }
+    let current = "";
+    for (const word of sentence.split(/(?<=[,;:]?\s)/)) {
+      if (current && (current + word).length > max) {
+        pieces.push(current);
+        current = "";
+      }
+      current += word;
+    }
+    if (current) pieces.push(current);
+  }
+
+  const chunks = [];
+  let current = "";
+  for (const piece of pieces) {
+    if (current && (current + piece).length > max) {
+      chunks.push(current.trim());
+      current = "";
+    }
+    current += piece;
+  }
+  if (current.trim()) chunks.push(current.trim());
+  return chunks;
+}
+
+async function synthesize(input, model, voice) {
+  const upstream = await fetch(`${TTS_BASE}/audio/speech`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(TTS_KEY ? { Authorization: `Bearer ${TTS_KEY}` } : {}),
+    },
+    body: JSON.stringify({
+      model,
+      input,
+      ...(voice ? { voice } : {}),
+      response_format: "mp3",
+      // `speed` hanya didukung sebagian model; 9router mengabaikannya bila tidak didukung.
+      speed: Number.isFinite(TTS_SPEED) ? TTS_SPEED : 1,
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!upstream.ok) {
+    const errText = await upstream.text().catch(() => "");
+    throw new Error(`upstream ${upstream.status} (${input.length} karakter): ${errText.slice(0, 120)}`);
+  }
+  const audio = Buffer.from(await upstream.arrayBuffer());
+  if (!audio.length) throw new Error("audio kosong");
+  return audio;
+}
+
+// Daftar suara diambil dari .env, bukan dari 9router: /audio/voices di 9router
+// butuh parameter provider dan sempat 502 saat diuji.
+function handleVoices(_req, res) {
+  sendJson(res, 200, { voices: TTS_VOICES, default: TTS_MODEL });
 }
 
 async function handleChat(req, res) {
@@ -139,10 +284,13 @@ async function serveStatic(req, res) {
 
 createServer((req, res) => {
   if (req.url === "/api/chat" && req.method === "POST") return handleChat(req, res);
-  if (req.url === "/api/health") return sendJson(res, 200, { ok: true, configured: Boolean(MODEL) });
+  if (req.url === "/api/tts" && req.method === "POST") return handleTts(req, res);
+  if (req.url === "/api/voices" && req.method === "GET") return handleVoices(req, res);
+  if (req.url === "/api/health") return sendJson(res, 200, { ok: true, configured: Boolean(MODEL), ttsConfigured: Boolean(TTS_MODEL) });
   if (req.method === "GET" || req.method === "HEAD") return serveStatic(req, res);
   res.writeHead(405).end();
 }).listen(PORT, () => {
   console.log(`Neko siap di http://localhost:${PORT}`);
   console.log(`Layanan jawaban: ${API_BASE} | model: ${MODEL || "(belum diisi)"}`);
+  console.log(`Suara neural: ${TTS_BASE} | model/suara: ${TTS_MODEL || "(belum diisi)"}`);
 });
