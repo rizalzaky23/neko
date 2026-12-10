@@ -38,6 +38,23 @@ const HAS_QUESTION = /\?|\b(apa|apakah|berapa|siapa|kenapa|mengapa|bagaimana|gim
 // Haiku sering memilih MALU MANJA begitu melihat "makasih", walau ada pertanyaan
 // di belakangnya. Server yang memutuskan apakah pesan hanya pujian, lalu memberi
 // arahan nada untuk pesan terakhir; persona.md tetap yang mengatur isinya.
+// Jawaban tampil di layar dan dibacakan, jadi aturan format persona dipastikan di sini:
+// model kadang menulis label nada ("Nada: **MENJELASKAN**"), markdown, emoji, baris
+// baru, atau membuka dengan "Sama-sama." padahal pengunjung tidak berterima kasih.
+const TONE_LABEL = /^\s*(arahan\s+)?nada\b[^\n.]{0,40}?\b(malu manja|malu|menjelaskan|bentak)\b[^\n]{0,60}?([.:)]+\s*|\n+)/i;
+
+function cleanReply(raw, question) {
+  let r = String(raw)
+    .replace(TONE_LABEL, "")
+    .replace(/\*\*?|__|`|^#+\s*/gm, "")
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!THANKS_OR_PRAISE.test(String(question).toLowerCase())) r = r.replace(/^sama-sama[,.!]?\s*/i, "");
+  return r.charAt(0).toUpperCase() + r.slice(1);
+}
+
 function toneHint(question) {
   const q = String(question).toLowerCase();
   if (!THANKS_OR_PRAISE.test(q)) return "";
@@ -102,6 +119,7 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
   ".json": "application/json; charset=utf-8",
   ".ico": "image/x-icon",
 };
@@ -333,13 +351,10 @@ async function handleChat(req, res) {
       console.error(`[neko] upstream ${upstream.status}: ${text.slice(0, 300)}`);
       return sendJson(res, 502, { error: "Neko tidak bisa menghubungi layanan jawabannya. Cek 9router." });
     }
-    const reply = JSON.parse(text)?.choices?.[0]?.message?.content
-      ?.replace(/\s*[—–]\s*/g, ", ")
-      // Persona melarang emoji, tapi model kadang tetap menambahkannya; suara akan membacanya.
-      .replace(/[\p{Extended_Pictographic}️‍]/gu, "")
-      .trim();
+    const question = messages[messages.length - 1].content;
+    const reply = cleanReply(JSON.parse(text)?.choices?.[0]?.message?.content || "", question);
     if (!reply) return sendJson(res, 502, { error: "Jawaban kosong dari layanan. Coba tanya lagi." });
-    sendJson(res, 200, { reply, tone: detectTone(messages[messages.length - 1].content, reply) });
+    sendJson(res, 200, { reply, tone: detectTone(question, reply) });
   } catch (err) {
     console.error("[neko] request failed:", err.message);
     const timeout = err.name === "TimeoutError";

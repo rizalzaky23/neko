@@ -1,3 +1,21 @@
+/* Font disimpan sendiri (subset latin dari Google Fonts, lisensi OFL). Lewat
+   fonts.gstatic.com, sebagian jaringan menahan halaman 10-16 detik. */
+@font-face {
+  font-family: "Days One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/days-one-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Nunito Sans";
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("fonts/nunito-sans-latin.woff2") format("woff2");
+}
+
 /* Token dari design.md: struktur terukur dari gospeak.gg, palet dari deck MSPD Hebyatt. */
 :root {
   --navy: #0d3b6b;
