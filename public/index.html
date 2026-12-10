@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neko · Presentator Riset MSPD Hebyatt</title>
+  <meta name="description" content="Tanya Neko tentang riset kompetensi digital, media sosial, dan keyakinan keputusan karier mahasiswa SI UPN Veteran Yogyakarta.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Days+One&family=Nunito+Sans:opsz,wght@6..12,600;6..12,700;6..12,800;6..12,900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="wordmark" href="/">Neko</a>
+    <div class="top-actions">
+      <button type="button" class="pill" id="soundBtn" aria-pressed="true">Suara: aktif</button>
+      <button type="button" class="pill" id="aboutBtn" aria-haspopup="dialog">Tentang</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Percakapan dengan Neko">
+      <div class="convo" aria-live="polite">
+        <p class="bubble bubble--visitor" id="visitorText" hidden></p>
+        <p class="bubble bubble--neko" id="nekoText">Halo, Teman-teman. Saya Neko, presentator riset kelompok kami. Silakan tanya apa saja tentang penelitiannya.</p>
+      </div>
+
+      <svg class="neko" id="neko" viewBox="0 0 220 214" width="220" height="214" role="img" aria-label="Neko, kucing berdasi">
+        <ellipse cx="110" cy="205" rx="72" ry="8" fill="#DEDAD2"/>
+        <path d="M38 204 C42 164 70 146 110 146 C150 146 178 164 182 204 Z" fill="#0D3B6B"/>
+        <path d="M86 147 L110 204 L134 147 Z" fill="#FFFFFF"/>
+        <g class="ears">
+          <path class="ear" d="M50 72 L58 16 L98 46 Z" fill="#FFFFFF" stroke="#0D3B6B" stroke-width="8" stroke-linejoin="round"/>
+          <path class="ear" d="M170 72 L162 16 L122 46 Z" fill="#FFFFFF" stroke="#0D3B6B" stroke-width="8" stroke-linejoin="round"/>
+        </g>
+        <rect x="38" y="38" width="144" height="114" rx="56" fill="#FFFFFF" stroke="#0D3B6B" stroke-width="8"/>
+        <g stroke="#0D3B6B" stroke-width="3" stroke-linecap="round">
+          <path d="M64 112 L32 104"/><path d="M64 121 L32 126"/>
+          <path d="M156 112 L188 104"/><path d="M156 121 L188 126"/>
+        </g>
+        <g class="eyes" fill="#1A1A18">
+          <ellipse cx="84" cy="90" rx="9" ry="13"/>
+          <ellipse cx="136" cy="90" rx="9" ry="13"/>
+        </g>
+        <path d="M104 107 h12 l-6 7 z" fill="#1A1A18" stroke="#1A1A18" stroke-width="2" stroke-linejoin="round"/>
+        <path class="mouth" d="M99 119 q11 13 22 0 z" fill="#1A1A18" stroke="#1A1A18" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M101 155 h18 l-3 10 h-12 z" fill="#F3B105" stroke="#1A1A18" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M104 165 h12 l7 27 l-13 11 l-13 -11 z" fill="#F3B105" stroke="#1A1A18" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+    </section>
+
+    <section class="controls" aria-labelledby="headline">
+      <h1 class="headline" id="headline">
+        Tanyakan risetnya ke Neko.
+        <span>Kompetensi digital, media sosial, dan keyakinan karier.</span>
+      </h1>
+
+      <p class="status" id="status" role="status">Tekan tombol di bawah, lalu bicara.</p>
+
+      <button type="button" class="talk" id="talkBtn">Tekan untuk bicara</button>
+
+      <form class="ask" id="askForm" autocomplete="off">
+        <label for="askInput">Atau ketik pertanyaan</label>
+        <div class="ask-row">
+          <input id="askInput" name="q" type="text" maxlength="500" placeholder="Contoh: apa itu efikasi diri karier?">
+          <button type="submit" class="send">Kirim</button>
+        </div>
+      </form>
+
+      <div class="examples">
+        <h2 id="examplesTitle">Contoh pertanyaan</h2>
+        <ul aria-labelledby="examplesTitle">
+          <li><button type="button" class="chip">Apa kesimpulan utama penelitian ini?</button></li>
+          <li><button type="button" class="chip">Kenapa media sosial tidak berpengaruh signifikan?</button></li>
+          <li><button type="button" class="chip">Bagaimana cara kerja bootstrap di Colab kalian?</button></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Dibuat oleh Rizal Zaky dan tim, Kelompok MSPD Hebyatt, Sistem Informasi UPN "Veteran" Yogyakarta.
+  </footer>
+
+  <dialog class="about" id="aboutDialog" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">Tentang Neko</h2>
+    <p>Neko menjawab hanya dari dua materi kelompok kami:</p>
+    <ul>
+      <li>Slide presentasi "Metode Survey dan Pengolahan Data" (Canva)</li>
+      <li>Notebook analisis SEM dengan semopy (Google Colab)</li>
+    </ul>
+    <p>Pertanyaan di luar materi itu akan ditolak dengan sopan. Kalau detailnya tidak ada di materi, Neko akan bilang terus terang.</p>
+    <h3>Tim</h3>
+    <p>Auriela Valentci, Failasufa Elsya, Ayu Andika, Sara Suci, Azriel Yalsha, Alaric Zhafran, Rizal Zaky.</p>
+    <p class="about-note">Mikrofon bekerja di Chrome atau Edge. Di browser lain, ketik pertanyaan.</p>
+    <form method="dialog">
+      <button type="submit" class="talk talk--small">Tutup</button>
+    </form>
+  </dialog>
+</body>
+</html>

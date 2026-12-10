@@ -1,0 +1,514 @@
+/* Token dari design.md: struktur terukur dari gospeak.gg, palet dari deck MSPD Hebyatt. */
+:root {
+  --navy: #0d3b6b;
+  --navy-hover: #114a85;
+  --navy-deep: #082847;
+  --ink: #1a1a18;
+  --ink-2: #5c584f;
+  --bubble: #f3f1ed;
+  --bg: #faf8f4;
+  --surface: #ffffff;
+  --line: #7a7468;
+  --muted-fill: #d9d5cc;
+  --tie: #f3b105;
+  --tie-deep: #c48c00;
+  --chip: #e6edf5;
+  --error: #b3261e;
+
+  --font-display: "Days One", "Nunito Sans", system-ui, sans-serif;
+  --font-ui: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+a[href],
+button:not(:disabled),
+summary,
+label[for] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 3px;
+}
+
+button {
+  font: inherit;
+}
+
+/* Header */
+.top {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: var(--navy);
+  text-decoration: none;
+  letter-spacing: -0.5px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--navy);
+  font-weight: 800;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.pill:hover {
+  background: #d5e1ee;
+}
+
+.pill:active {
+  background: #c3d4e6;
+}
+
+.pill[aria-pressed="false"] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line);
+  color: var(--ink-2);
+}
+
+/* Layout: 1 kolom di HP, kolom lebar di tablet, 2 kolom di laptop booth */
+.layout {
+  flex: 1;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Gelembung */
+.convo {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bubble {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.bubble--neko {
+  align-self: flex-start;
+  padding: 14px 20px;
+  background: var(--bubble);
+  border-radius: 20px 20px 20px 6px;
+  box-shadow: 0 10px 24px -18px rgba(26, 26, 24, 0.35);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  letter-spacing: -0.2px;
+}
+
+.bubble--neko.is-thinking {
+  color: var(--ink-2);
+}
+
+.bubble--visitor {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 2px solid var(--muted-fill);
+  border-radius: 20px 20px 6px 20px;
+  font-size: 1rem;
+  color: var(--ink-2);
+}
+
+/* Neko */
+.neko {
+  width: 168px;
+  height: auto;
+}
+
+.neko .ear,
+.neko .eyes,
+.neko .mouth {
+  transform-box: fill-box;
+}
+
+.neko .ear {
+  transform-origin: 50% 100%;
+}
+
+.neko .mouth {
+  transform-origin: 50% 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .neko .ear,
+  .neko .eyes {
+    transition: transform 200ms ease-out;
+  }
+
+  /* Telinga tegak = sedang mendengar; mata ke atas = sedang berpikir */
+  .neko.is-listening .ear {
+    transform: translateY(-5px) scaleY(1.06);
+  }
+
+  .neko.is-thinking .eyes {
+    transform: translate(3px, -5px);
+  }
+
+  /* Mulut bergerak hanya selama suara diputar; berhenti saat suara selesai */
+  .neko.is-speaking .mouth {
+    animation: talk 260ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes talk {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1.15); }
+}
+
+/* Headline: baris kedua navy, pola dua warna dari gospeak */
+.headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.9px;
+  text-wrap: balance;
+}
+
+.headline span {
+  display: block;
+  margin-top: 6px;
+  color: var(--navy);
+  font-size: 0.62em;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+}
+
+.status {
+  margin: 0;
+  min-height: 1.45em;
+  font-size: 0.95rem;
+  color: var(--ink-2);
+}
+
+.status.is-error {
+  color: var(--error);
+}
+
+/* Tombol bicara: bayangan datar 4px seperti tombol START gospeak, ditekan = turun */
+.talk {
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #ffffff;
+  box-shadow: 0 4px 0 0 var(--navy-deep);
+  font-size: 0.95rem;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color 120ms;
+}
+
+.talk:hover:not(:disabled) {
+  background: var(--navy-hover);
+}
+
+.talk:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 var(--navy-deep);
+}
+
+.talk.is-listening {
+  background: var(--tie);
+  color: var(--ink);
+  box-shadow: 0 4px 0 0 var(--tie-deep);
+}
+
+.talk.is-listening:hover:not(:disabled) {
+  background: #ffbd14;
+}
+
+.talk:disabled {
+  background: var(--muted-fill);
+  color: var(--ink);
+  box-shadow: 0 4px 0 0 #bdb8ad;
+}
+
+.talk--small {
+  width: auto;
+  min-height: 48px;
+  padding: 10px 28px;
+}
+
+/* Form ketik */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ask label {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink-2);
+  cursor: default;
+}
+
+.ask-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ask input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.ask input::placeholder {
+  color: var(--ink-2);
+}
+
+.ask input:focus-visible {
+  outline-offset: 1px;
+}
+
+.send {
+  min-height: 48px;
+  min-width: 80px;
+  padding: 0 18px;
+  border: 2px solid var(--navy);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--navy);
+  font-weight: 900;
+}
+
+.send:hover:not(:disabled) {
+  background: var(--chip);
+}
+
+.send:active:not(:disabled) {
+  background: #c3d4e6;
+}
+
+.send:disabled {
+  border-color: var(--muted-fill);
+  color: var(--ink-2);
+}
+
+/* Contoh pertanyaan */
+.examples h2 {
+  margin: 4px 0 8px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+
+.examples ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--chip);
+  color: var(--navy);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.chip:hover:not(:disabled) {
+  background: #d5e1ee;
+}
+
+.chip:active:not(:disabled) {
+  background: #c3d4e6;
+}
+
+.chip:disabled {
+  background: var(--bubble);
+  color: var(--ink-2);
+}
+
+.foot {
+  padding: 16px 20px 24px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+/* Dialog Tentang */
+.about {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 10px 28px -12px rgba(26, 26, 24, 0.3);
+}
+
+.about::backdrop {
+  background: rgba(26, 26, 24, 0.45);
+}
+
+.about h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.5rem;
+  color: var(--navy);
+}
+
+.about h3 {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.about p,
+.about ul {
+  margin: 0 0 8px;
+}
+
+.about-note {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.about form {
+  margin-top: 16px;
+}
+
+/* Tablet: kolom lebih lega, Neko lebih besar */
+@media (min-width: 640px) {
+  .layout {
+    max-width: 600px;
+    padding-top: 16px;
+    gap: 22px;
+  }
+
+  .neko {
+    width: 200px;
+  }
+
+  .top {
+    max-width: 600px;
+  }
+}
+
+/* Laptop booth: Neko + percakapan di kiri, kontrol di kanan */
+@media (min-width: 1000px) {
+  .layout {
+    max-width: 1120px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    align-items: center;
+    column-gap: 64px;
+    padding: 24px 40px 32px;
+  }
+
+  .stage {
+    gap: 24px;
+  }
+
+  .neko {
+    width: 260px;
+  }
+
+  .bubble--neko {
+    font-size: 1.25rem;
+    line-height: 1.45;
+    padding: 18px 24px;
+  }
+
+  .top {
+    max-width: 1120px;
+    padding: 20px 40px;
+  }
+}

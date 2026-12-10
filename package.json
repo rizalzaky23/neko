@@ -1,0 +1,13 @@
+{
+  "name": "neko",
+  "version": "1.0.0",
+  "description": "Neko, kucing berdasi presentator expo untuk proyek MSPD Hebyatt",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

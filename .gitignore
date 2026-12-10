@@ -1,0 +1,4 @@
+node_modules/
+.env
+.antislop-pixel/
+.DS_Store
