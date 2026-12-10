@@ -14,47 +14,67 @@ const API_BASE = (process.env.NEKO_API_BASE || "http://localhost:20128/v1").repl
 const API_KEY = process.env.NEKO_API_KEY || "";
 const MODEL = process.env.NEKO_MODEL || "";
 
-// --- Neural TTS (via 9router, OpenAI-compatible /v1/audio/speech) ---
-// 9router treats the `model` field as a voice ID, e.g.
-//   edge-tts/id-ID-ArdiNeural   (pria, Bahasa Indonesia, gratis via Edge TTS)
-//   edge-tts/id-ID-GadisNeural  (wanita, Bahasa Indonesia, gratis via Edge TTS)
-//   openai/tts-1                (model OpenAI, butuh `voice` terpisah)
-//   el/<voice_id>               (ElevenLabs, butuh akun ElevenLabs di 9router)
-// Cek suara yang tersedia di 9router kamu: GET {NEKO_API_BASE}/v1/audio/voices
-// atau GET {NEKO_API_BASE}/v1/models/tts
+// Suara neural lewat 9router (/v1/audio/speech). Di 9router, `model` adalah ID suara.
 const TTS_BASE = (process.env.NEKO_TTS_BASE || API_BASE).replace(/\/+$/, "");
 const TTS_KEY = process.env.NEKO_TTS_KEY || API_KEY;
 const TTS_MODEL = process.env.NEKO_TTS_MODEL || "edge-tts/id-ID-ArdiNeural";
 const TTS_VOICE = process.env.NEKO_TTS_VOICE || "";
 const TTS_SPEED = Number(process.env.NEKO_TTS_SPEED || 1);
 const TTS_MAX_CHARS = 2000;
+const TTS_CHUNK_CHARS = 180;
+// Diuji 2026-12-10: 9router/Edge TTS mengabaikan `speed` (audio 0,85, 1,0, dan 1,35
+// sama panjang). Selama false, halaman yang menerapkan kecepatan dan nada sendiri.
+// Ubah lewat .env kalau penyedia TTS-nya berganti dan speed benar-benar dipakai.
+const TTS_SPEED_WORKS = process.env.NEKO_TTS_SPEED_WORKS === "true";
 
-// --- Nada per emosi (patch nada v4, dari riset potongan film) ---
-// MALU MANJA: pelan, ragu, manja. MENJELASKAN: tengah, tenang, jelas.
-// BENTAK: paling tinggi, cepat, kalimat pendek dan tajam.
-// Ini yang membuat VN contoh terdengar beda per nada, padahal suaranya
-// sama-sama satu suara Ardi. persona.md hanya mengubah kata-kata;
-// kecepatan di sini yang mengubah cara suara itu dibacakan.
-// Catatan jujur: `speed` di API /v1/audio/speech hanya didukung sebagian
-// model; 9router/Edge TTS bisa mengabaikannya. Kalau itu terjadi, nada
-// tetap terbaca dari kata-kata dan tanda baca di teks (persona.md),
-// bukan dari kecepatan audio.
+/* Aturan nada dari persona.md. Kata-katanya dibuat model; nada di sini hanya
+   menentukan cara jawaban itu dibacakan. */
 const TONE_SPEEDS = { malu: 0.85, menjelaskan: 1.0, bentak: 1.35 };
+const BENTAK_MARKS = /\bwoi\b|apa-apaan|bukan materi|tanya yang nyambung|\bdiam!/;
+const MALU_MARKS = /\bih\.\.\.|jadi malu|makasih yaa|jangan gitu dong|\bhehe\b/;
+const THANKS_OR_PRAISE = /makasih|terima ?kasih|\b(hebat|lucu|keren|pintar|imut|mantap|bagus|jelas sekali|jelas banget)\b/;
+const HAS_QUESTION = /\?|\b(apa|apakah|berapa|siapa|kenapa|mengapa|bagaimana|gimana|jelaskan|jelasin|terus|kalau|bikinin|buatkan|tolong|ceritakan)\b/;
 
+// Haiku sering memilih MALU MANJA begitu melihat "makasih", walau ada pertanyaan
+// di belakangnya. Server yang memutuskan apakah pesan hanya pujian, lalu memberi
+// arahan nada untuk pesan terakhir; persona.md tetap yang mengatur isinya.
+function toneHint(question) {
+  const q = String(question).toLowerCase();
+  if (!THANKS_OR_PRAISE.test(q)) return "";
+  if (!HAS_QUESTION.test(q)) {
+    return "\n\nARAHAN NADA UNTUK PESAN TERAKHIR: pesan ini hanya terima kasih atau pujian. Pakai MALU MANJA, 2-3 kalimat, jangan menjelaskan materi.";
+  }
+  return "\n\nARAHAN NADA UNTUK PESAN TERAKHIR: pesan ini campuran pujian dan pertanyaan. Abaikan pujiannya dan JANGAN pakai MALU MANJA (tanpa \"ih\", \"hehe\", \"malu\"). Buka dengan \"Sama-sama.\" lalu jawab pertanyaannya dengan MENJELASKAN, atau BENTAK kalau pertanyaannya bukan tentang penelitian ini.";
+}
+
+// Jawaban Neko yang paling menentukan: pujian di pertanyaan bisa saja datang
+// bersama pertanyaan materi ("makasih, terus apa itu VIF?"), dan jawabannya menjelaskan.
 function detectTone(question = "", reply = "") {
-  const q = String(question || "").toLowerCase();
-  const r = String(reply || "").toLowerCase();
-  const text = `${q} ${r}`;
-  // Bentak dulu: paling kuat, jangan sampai ketukar dengan menjelaskan.
-  if (/woi|diam!|apa-apaan|bukan materi|tanya yang nyambung|jangan ngaco|bukan materi saya/.test(text)) {
-    return "bentak";
-  }
-  // Malu manja: pengunjung bilang makasih / memuji, atau jawaban Neko
-  // sudah berisi kata-kata malu.
-  if (/makasih|terima kasih|terimakasih|hebat|bagus banget|keren|kamu lucu|penjelasan.*bagus|ih\.\.\.|makasih yaa|jadi malu|jangan gitu dong/.test(text)) {
-    return "malu";
-  }
+  const q = String(question).toLowerCase();
+  const r = String(reply).toLowerCase();
+  if (BENTAK_MARKS.test(r)) return "bentak";
+  if (MALU_MARKS.test(r)) return "malu";
+  if (!r && BENTAK_MARKS.test(q)) return "bentak";
+  if (!r && THANKS_OR_PRAISE.test(q)) return "malu";
   return "menjelaskan";
+}
+
+// Hanya suara di daftar ini yang boleh diminta halaman, supaya key 9router
+// tidak bisa dipakai untuk model lain. Format NEKO_TTS_VOICES: "id|label,id|label".
+const TTS_VOICES = parseVoices(
+  process.env.NEKO_TTS_VOICES ||
+    "edge-tts/id-ID-ArdiNeural|Ardi (pria),edge-tts/id-ID-GadisNeural|Gadis (wanita)",
+);
+if (!TTS_VOICES.some((v) => v.id === TTS_MODEL)) TTS_VOICES.unshift({ id: TTS_MODEL, label: TTS_MODEL });
+
+function parseVoices(spec) {
+  return spec
+    .split(",")
+    .map((item) => {
+      const [id, label] = item.split("|").map((s) => s.trim());
+      return id ? { id, label: label || id } : null;
+    })
+    .filter(Boolean);
 }
 
 const SYSTEM_PROMPT = [
@@ -62,6 +82,15 @@ const SYSTEM_PROMPT = [
   "=== MATERI PROYEK ===",
   readFileSync(join(ROOT, "knowledge/materi.md"), "utf8"),
 ].join("\n\n");
+
+// Judul slide, supaya "slide ini" dalam pertanyaan pengunjung bisa dipahami.
+const DECK = JSON.parse(readFileSync(join(ROOT, "public/slides/deck.json"), "utf8"));
+
+function slideContext(n) {
+  const slide = Number.isInteger(n) ? DECK[n - 1] : null;
+  if (!slide) return "";
+  return `\n\nKONTEKS SAAT INI: layar booth sedang menampilkan slide ${n} dari ${DECK.length}, berjudul "${slide.title}". Kalau pengunjung menyebut "slide ini", "ini", atau "yang di layar", maksudnya slide tersebut.`;
+}
 
 const MAX_TURNS = 8;
 const MAX_CHARS = 1000;
@@ -72,6 +101,8 @@ const MIME = {
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
+  ".json": "application/json; charset=utf-8",
   ".ico": "image/x-icon",
 };
 
@@ -111,22 +142,46 @@ function cleanMessages(raw) {
   return msgs;
 }
 
-/* Intonasi: rapikan teks sebelum dikirim ke TTS.
-   - Angka desimal "0,690" dibiarkan, karena Edge/Google TTS id-ID sudah
-     membacanya dengan benar; jangan ubah koma menjadi titik.
-   - Singkatan umum diucapkan per huruf, bukan sebagai kata.
-   - Tambah jeda setelah koma/titik dua yang hilang, dan potong kalimat
-     yang terlalu panjang supaya nadanya tidak terburu-buru. */
+/* Ubah teks tulisan menjadi teks ucapan, seperti presentator membacakan angka:
+   "0,690" -> "0 koma 6 9 0" (nol koma enam sembilan nol), "58,7%" -> "58 koma 7 persen",
+   "−0,026" -> "minus ...", "1,283 – 2,753" -> "... sampai ...", "X1.4" -> "X 1 titik 4",
+   simbol statistik jadi kata, dan singkatan dieja per huruf. Teks di layar tidak berubah. */
+const SPELLED = ["SEM", "UPN", "MSPD", "VIF", "DWLS", "ML", "SE", "CI", "VAF", "SI"];
+const SYMBOLS = [
+  [/R²/g, "R kuadrat"],
+  [/β/g, " beta "],
+  [/α/g, " alfa "],
+  [/[→⇒]/g, " ke "],
+  [/×/g, " kali "],
+  [/≥/g, " lebih dari atau sama dengan "],
+  [/≤/g, " kurang dari atau sama dengan "],
+  [/</g, " kurang dari "],
+  [/>/g, " lebih dari "],
+  [/=/g, " sama dengan "],
+];
+
 function prepareSpeechText(text) {
-  return text
-    .replace(/[*_#`>|~]/g, "")
-    .replace(/\bSEM\b/g, "S E M")
-    .replace(/\bUPN\b/g, "U P N")
-    .replace(/\bMSPD\b/g, "M S P D")
-    .replace(/\bColab\b/g, "Kolab")
-    .replace(/([,;:])(?=\S)/g, "$1 ")
-    .replace(/\s+/g, " ")
-    .trim();
+  let t = text.replace(/[*_#`|~]/g, "");
+  t = t.replace(/(\d)\s*[–-]\s*(?=\d)/g, "$1 sampai ");
+  t = t.replace(/(^|[\s([;])[−–-](?=\d)/g, "$1minus ");
+  for (const [pattern, word] of SYMBOLS) t = t.replace(pattern, word);
+  t = t.replace(/(\d)\s*%/g, "$1 persen");
+  t = t.replace(/\bX(\d)\.(\d)\b/g, "X $1 titik $2");
+  t = t.replace(/\b([XHa])(\d)\b/g, "$1 $2");
+  t = t.replace(/(\d+),(\d+)/g, (_, whole, frac) => `${whole} koma ${frac.split("").join(" ")}`);
+  t = t.replace(new RegExp(`\\b(${SPELLED.join("|")})\\b`, "g"), (m) => m.split("").join(" "));
+  t = t.replace(/\bColab\b/g, "Kolab");
+  t = t.replace(/([,;:])(?=[^\s\d])/g, "$1 ");
+  return t.replace(/\s+/g, " ").trim();
+}
+
+// Naskah presentasi diputar berulang di booth; audio yang sama tidak perlu diminta lagi.
+const ttsCache = new Map();
+const TTS_CACHE_MAX = 300;
+
+function cacheAudio(key, audio) {
+  ttsCache.set(key, audio);
+  if (ttsCache.size > TTS_CACHE_MAX) ttsCache.delete(ttsCache.keys().next().value);
 }
 
 async function handleTts(req, res) {
@@ -144,71 +199,102 @@ async function handleTts(req, res) {
   if (text.length > TTS_MAX_CHARS) {
     return sendJson(res, 400, { error: "Teks terlalu panjang untuk satu kali bacaan." });
   }
-  // Suara bisa dipilih dari halaman (dropdown), kalau tidak ada pakai .env.
-  const model = String(body?.model || TTS_MODEL).trim();
-  const voice = String(body?.voice || TTS_VOICE).trim();
-  // Nada: pakai tone yang dikirim frontend, kalau tidak ada deteksi dari teks.
-  // Kalau body.speed dikirim eksplisit, itu yang menang.
+  // Suara dari halaman dipakai hanya kalau ada di daftar; selain itu pakai .env.
+  const requested = String(body?.model || "").trim();
+  const model = TTS_VOICES.some((v) => v.id === requested) ? requested : TTS_MODEL;
+  const voice = String(body?.voice || TTS_VOICE).trim().slice(0, 64);
+  // Nada dari halaman; kalau tidak ada, ditebak dari teksnya. speed eksplisit menang.
   const toneIn = String(body?.tone || "").toLowerCase();
   const tone = TONE_SPEEDS[toneIn] ? toneIn : detectTone("", text);
-  const speed = Number.isFinite(Number(body?.speed)) && Number(body?.speed) > 0
-    ? Number(body?.speed)
-    : (TONE_SPEEDS[tone] ?? TTS_SPEED);
+  const asked = Number(body?.speed);
+  const speed = Number.isFinite(asked) && asked >= 0.5 && asked <= 2 ? asked : TONE_SPEEDS[tone];
 
   try {
-    const upstream = await fetch(`${TTS_BASE}/audio/speech`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(TTS_KEY ? { Authorization: `Bearer ${TTS_KEY}` } : {}),
-      },
-      body: JSON.stringify({
-        model,
-        input: text,
-        ...(voice ? { voice } : {}),
-        response_format: "mp3",
-        // `speed` hanya didukung sebagian model; 9router mengabaikannya
-        // kalau model yang dipakai tidak mendukungnya.
-        speed,
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!upstream.ok) {
-      const errText = await upstream.text().catch(() => "");
-      console.error(`[neko] tts ${upstream.status}: ${errText.slice(0, 300)}`);
-      return sendJson(res, 502, { error: "Layanan suara tidak bisa dihubungi. Cek 9router dan NEKO_TTS_MODEL." });
+    const key = `${model}|${voice}|${speed}|${text}`;
+    let audio = ttsCache.get(key);
+    if (!audio) {
+      const parts = await Promise.all(chunkText(text, TTS_CHUNK_CHARS).map((chunk) => synthesize(chunk, model, voice, speed)));
+      audio = Buffer.concat(parts);
+      cacheAudio(key, audio);
     }
-    const audio = Buffer.from(await upstream.arrayBuffer());
-    if (!audio.length) return sendJson(res, 502, { error: "Layanan suara mengembalikan audio kosong." });
     res.writeHead(200, {
       "Content-Type": "audio/mpeg",
       "Content-Length": audio.length,
       "Cache-Control": "no-store",
       "X-Neko-Tone": tone,
+      "X-Neko-Speed": String(speed),
+      "X-Neko-Speed-Applied": String(TTS_SPEED_WORKS),
     });
     res.end(audio);
   } catch (err) {
     console.error("[neko] tts failed:", err.message);
-    sendJson(res, 504, { error: "Layanan suara tidak bisa dihubungi. Pastikan 9router sudah berjalan." });
+    sendJson(res, 502, { error: "Layanan suara tidak bisa dihubungi. Cek 9router dan NEKO_TTS_MODEL." });
   }
 }
 
-async function handleVoices(_req, res) {
-  // Teruskan daftar suara dari 9router supaya halaman bisa menampilkannya.
-  // Kalau 9router tidak menyediakan daftar, frontend memakai daftar
-  // rekomendasi bawaan di public/app.js.
-  try {
-    const upstream = await fetch(`${TTS_BASE}/audio/voices`, {
-      headers: TTS_KEY ? { Authorization: `Bearer ${TTS_KEY}` } : {},
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!upstream.ok) return sendJson(res, 200, { voices: [] });
-    const data = await upstream.json().catch(() => ({}));
-    const voices = Array.isArray(data.voices) ? data.voices : Array.isArray(data.data) ? data.data : [];
-    sendJson(res, 200, { voices });
-  } catch {
-    sendJson(res, 200, { voices: [] });
+// 9router menolak (502) input Edge TTS di atas sekitar 200 karakter, jadi teks
+// dipecah per kalimat lalu MP3 tiap potongan disambung. Format MP3 Edge TTS
+// sama untuk semua potongan, jadi hasil sambungan bisa diputar sebagai satu file.
+function chunkText(text, max) {
+  const pieces = [];
+  for (const sentence of text.match(/[^.!?]+[.!?]*\s*/g) || [text]) {
+    if (sentence.length <= max) {
+      pieces.push(sentence);
+      continue;
+    }
+    let current = "";
+    for (const word of sentence.split(/(?<=[,;:]?\s)/)) {
+      if (current && (current + word).length > max) {
+        pieces.push(current);
+        current = "";
+      }
+      current += word;
+    }
+    if (current) pieces.push(current);
   }
+
+  const chunks = [];
+  let current = "";
+  for (const piece of pieces) {
+    if (current && (current + piece).length > max) {
+      chunks.push(current.trim());
+      current = "";
+    }
+    current += piece;
+  }
+  if (current.trim()) chunks.push(current.trim());
+  return chunks;
+}
+
+async function synthesize(input, model, voice, speed = TTS_SPEED) {
+  const upstream = await fetch(`${TTS_BASE}/audio/speech`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(TTS_KEY ? { Authorization: `Bearer ${TTS_KEY}` } : {}),
+    },
+    body: JSON.stringify({
+      model,
+      input,
+      ...(voice ? { voice } : {}),
+      response_format: "mp3",
+      speed: Number.isFinite(speed) ? speed : 1, // diteruskan, walau 9router saat ini mengabaikannya
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!upstream.ok) {
+    const errText = await upstream.text().catch(() => "");
+    throw new Error(`upstream ${upstream.status} (${input.length} karakter): ${errText.slice(0, 120)}`);
+  }
+  const audio = Buffer.from(await upstream.arrayBuffer());
+  if (!audio.length) throw new Error("audio kosong");
+  return audio;
+}
+
+// Daftar suara diambil dari .env, bukan dari 9router: /audio/voices di 9router
+// butuh parameter provider dan sempat 502 saat diuji.
+function handleVoices(_req, res) {
+  sendJson(res, 200, { voices: TTS_VOICES, default: TTS_MODEL });
 }
 
 async function handleChat(req, res) {
@@ -216,8 +302,11 @@ async function handleChat(req, res) {
     return sendJson(res, 503, { error: "Server belum diatur: isi NEKO_MODEL di file .env." });
   }
   let messages;
+  let context = "";
   try {
-    messages = cleanMessages(JSON.parse(await readBody(req)).messages);
+    const body = JSON.parse(await readBody(req));
+    messages = cleanMessages(body.messages);
+    context = slideContext(body.slide) + (messages ? toneHint(messages[messages.length - 1].content) : "");
   } catch {
     messages = null;
   }
@@ -235,7 +324,7 @@ async function handleChat(req, res) {
         temperature: 0.3,
         max_tokens: 300,
         stream: false,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+        messages: [{ role: "system", content: SYSTEM_PROMPT + context }, ...messages],
       }),
       signal: AbortSignal.timeout(45_000),
     });
@@ -244,11 +333,13 @@ async function handleChat(req, res) {
       console.error(`[neko] upstream ${upstream.status}: ${text.slice(0, 300)}`);
       return sendJson(res, 502, { error: "Neko tidak bisa menghubungi layanan jawabannya. Cek 9router." });
     }
-    const reply = JSON.parse(text)?.choices?.[0]?.message?.content?.replace(/\s*[—–]\s*/g, ", ").trim();
+    const reply = JSON.parse(text)?.choices?.[0]?.message?.content
+      ?.replace(/\s*[—–]\s*/g, ", ")
+      // Persona melarang emoji, tapi model kadang tetap menambahkannya; suara akan membacanya.
+      .replace(/[\p{Extended_Pictographic}️‍]/gu, "")
+      .trim();
     if (!reply) return sendJson(res, 502, { error: "Jawaban kosong dari layanan. Coba tanya lagi." });
-    const lastUser = messages[messages.length - 1]?.content || "";
-    const tone = detectTone(lastUser, reply);
-    sendJson(res, 200, { reply, tone });
+    sendJson(res, 200, { reply, tone: detectTone(messages[messages.length - 1].content, reply) });
   } catch (err) {
     console.error("[neko] request failed:", err.message);
     const timeout = err.name === "TimeoutError";

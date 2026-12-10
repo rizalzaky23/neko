@@ -22,11 +22,29 @@
   </header>
 
   <main class="layout">
-    <section class="stage" aria-label="Percakapan dengan Neko">
-      <div class="convo" aria-live="polite">
-        <p class="bubble bubble--visitor" id="visitorText" hidden></p>
-        <p class="bubble bubble--neko" id="nekoText">Halo, Teman-teman. Saya Neko, presentator riset kelompok kami. Silakan tanya apa saja tentang penelitiannya.</p>
+    <section class="stage" id="stage" aria-label="Presentasi Neko">
+      <div class="screen">
+        <img class="slide" id="slideImg" src="slides/slide-01.webp" width="1600" height="899" fetchpriority="high" alt="Slide 1: Judul penelitian">
       </div>
+
+      <div class="stage-bottom">
+          <div class="deck-bar" id="deckBar">
+            <button type="button" class="deck-icon" id="prevBtn" aria-label="Slide sebelumnya">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button type="button" class="deck-play" id="playBtn">Mulai presentasi</button>
+            <button type="button" class="deck-icon" id="nextBtn" aria-label="Slide berikutnya">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5 L16 12 L9 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <span class="deck-count" id="slideCount">Slide 1 / 17</span>
+            <button type="button" class="deck-toggle" id="loopBtn" aria-pressed="true">Ulangi otomatis</button>
+            <button type="button" class="deck-toggle" id="fullBtn">Layar penuh</button>
+          </div>
+
+          <div class="convo" aria-live="polite">
+            <p class="bubble bubble--visitor" id="visitorText" hidden></p>
+            <p class="bubble bubble--neko" id="nekoText">Halo, Teman-teman. Saya Neko, presentator riset kelompok kami. Tekan Mulai presentasi, atau tanya apa saja tentang penelitiannya.</p>
+          </div>
 
       <svg class="neko" id="neko" viewBox="0 0 220 214" width="220" height="214" role="img" aria-label="Neko, kucing berdasi">
         <ellipse cx="110" cy="205" rx="72" ry="8" fill="#DEDAD2"/>
@@ -50,18 +68,16 @@
         <path d="M101 155 h18 l-3 10 h-12 z" fill="#F3B105" stroke="#1A1A18" stroke-width="3" stroke-linejoin="round"/>
         <path d="M104 165 h12 l7 27 l-13 11 l-13 -11 z" fill="#F3B105" stroke="#1A1A18" stroke-width="3" stroke-linejoin="round"/>
       </svg>
+      </div>
     </section>
 
     <section class="controls" aria-labelledby="headline">
       <h1 class="headline" id="headline">
-        Tanyakan risetnya ke Neko.
-        <span>Kompetensi digital, media sosial, dan keyakinan karier.</span>
+        Neko mempresentasikan riset kami.
+        <span>Potong kapan saja untuk bertanya.</span>
       </h1>
 
       <p class="status" id="status" role="status">Tekan tombol di bawah, lalu bicara.</p>
-
-      <label class="voice-label" for="voiceSelect">Suara Neko</label>
-      <select class="voice-select" id="voiceSelect" aria-label="Pilih suara Neko"></select>
 
       <button type="button" class="talk" id="talkBtn">Tekan untuk bicara</button>
 
@@ -81,6 +97,11 @@
           <li><button type="button" class="chip">Bagaimana cara kerja bootstrap di Colab kalian?</button></li>
         </ul>
       </div>
+
+      <div class="voice-row">
+        <label class="voice-label" for="voiceSelect">Suara Neko</label>
+        <select class="voice-select" id="voiceSelect"></select>
+      </div>
     </section>
   </main>
 
@@ -95,10 +116,10 @@
       <li>Slide presentasi "Metode Survey dan Pengolahan Data" (Canva)</li>
       <li>Notebook analisis SEM dengan semopy (Google Colab)</li>
     </ul>
-    <p>Pertanyaan di luar materi itu akan ditolak dengan sopan. Kalau detailnya tidak ada di materi, Neko akan bilang terus terang.</p>
+    <p>Tanya di luar materi itu, siap-siap dibentak Neko. Kalau detailnya tidak ada di materi, Neko akan bilang terus terang.</p>
     <h3>Tim</h3>
     <p>Auriela Valentci, Failasufa Elsya, Ayu Andika, Sara Suci, Azriel Yalsha, Alaric Zhafran, Rizal Zaky.</p>
-    <p class="about-note">Mikrofon bekerja di Chrome atau Edge. Di browser lain, ketik pertanyaan.</p>
+    <p class="about-note">Mikrofon bekerja di Chrome atau Edge. Di browser lain, ketik pertanyaan. Panah kiri dan kanan di keyboard juga mengganti slide.</p>
     <form method="dialog">
       <button type="submit" class="talk talk--small">Tutup</button>
     </form>
