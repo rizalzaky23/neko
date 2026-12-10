@@ -43,9 +43,9 @@ Nada dibuat dari suara yang sama, mengikuti contoh di `neko-suara` (konstanta `T
 |---|---|---|---|---|
 | Malu manja | 0,9 | sama | 650 ms | 80% |
 | Menjelaskan | 1 | sama | 450 ms (900 ms setelah tanya) | 100% |
-| Bentak | 1,1 | naik sekitar 10% | 120 ms | 100% |
+| Bentak | 1,1 | sama | 120 ms | 100% |
 
-Di contoh suara, bentak memang lebih tinggi dari nada biasa. Geseran nada sengaja dibatasi sekitar 10%, karena geseran yang lebih besar membuat suaranya terdengar seperti orang lain.
+Tinggi nada tidak digeser di nada mana pun, karena geseran nada mengubah karakter suara. Warna suara Ardi didekatkan ke contoh suara lewat EQ (`VOICE_EQ` di `public/app.js`), dihitung dari spektrum rata-rata semua rekaman di `neko-suara` dibanding 27 kalimat Ardi: bas 125 Hz dikurangi 9 dB, nada tengah 250 Hz sampai 2 kHz dinaikkan 1 sampai 3 dB, dan nada tinggi 4 sampai 6 kHz dikurangi 2 sampai 3 dB. EQ yang sama dipakai untuk semua nada.
 
 `.env` tidak ikut di-commit.
 

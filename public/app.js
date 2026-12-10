@@ -36,16 +36,16 @@ const TEMPO = {
 
 /* Nada dari persona.md, dikalibrasi dari contoh suara di neko-suara (Ardi, pria).
    Semua nada memakai suara yang sama; yang berubah hanya tempo, jeda, dan keras-pelan.
-   - rate dikalikan dengan TEMPO.rate.
-   - shift: geser nada ikut kecepatan. Hanya bentak, dan kecil (+10%): di contoh,
-     bentak lebih tinggi dari nada biasa, tapi geseran besar membuat suaranya
-     terdengar seperti orang lain.
+   - rate: playbackRate audio neural untuk jawaban. 9router mengabaikan `speed`,
+     jadi kecepatan per nada hanya terjadi di sini. Narasi presentasi memakai TEMPO.rate.
+   - shift: geser nada ikut kecepatan. Dimatikan untuk semua nada, karena geseran
+     nada mengubah karakter suara.
    - Malu di contoh sama tingginya dengan menjelaskan, hanya lebih pelan dan lebih banyak jeda.
    - gap: jeda antar kalimat; malu terputus-putus, bentak beruntun. */
 const TONE_VOICE = {
-  malu: { rate: 0.9, shift: false, volume: 0.8, gap: 650 },
+  malu: { rate: 0.85, shift: false, volume: 0.8, gap: 650 },
   menjelaskan: { rate: 1, shift: false, volume: 1, gap: null },
-  bentak: { rate: 1.1, shift: true, volume: 1, gap: 120 },
+  bentak: { rate: 1.3, shift: false, volume: 1, gap: 120 },
 };
 
 // Cadangan bila server tidak mengirim tone. Sama dengan detectTone di server.js.
@@ -150,6 +150,31 @@ let finishCurrent = null;
 let stopTimer = null;
 const blobCache = new Map();
 
+// Warna suara: EQ yang dihitung dari spektrum rata-rata semua rekaman di neko-suara
+// dibanding 27 kalimat Ardi (selisih turun dari 4,4 dB ke 1,2 dB). Sama untuk semua
+// nada, supaya suaranya tidak berubah; nada hanya membedakan tempo dan jeda.
+const VOICE_EQ = { 125: -9, 250: 1.9, 500: 3.1, 1000: 2.8, 2000: 1.3, 4000: -2.4, 6300: -3.2 };
+let eqCtx = null;
+let eqInput = null;
+// AudioContext baru boleh berjalan setelah ada klik, dan semua jalan menuju suara diawali klik.
+function initEq() {
+  if (eqCtx || !window.AudioContext) return;
+  eqCtx = new AudioContext();
+  let node = eqCtx.destination;
+  for (const [hz, gain] of Object.entries(VOICE_EQ).reverse()) {
+    const f = eqCtx.createBiquadFilter();
+    f.type = "peaking";
+    f.frequency.value = Number(hz);
+    f.Q.value = 1;
+    f.gain.value = gain;
+    f.connect(node);
+    node = f;
+  }
+  eqInput = node;
+}
+addEventListener("pointerdown", initEq, { once: true });
+addEventListener("keydown", initEq, { once: true });
+
 // Paling banyak 3 permintaan suara sekaligus, supaya 9router tidak kewalahan
 // saat satu slide dan slide berikutnya diminta bersamaan.
 let ttsActive = 0;
@@ -248,15 +273,17 @@ function stopVoice() {
   pending?.(false);
 }
 
-function playBlob({ blob, bounds }, tone) {
+function playBlob({ blob, bounds }, tone, rate) {
   const tv = TONE_VOICE[tone] || TONE_VOICE.menjelaskan;
   return new Promise((resolve) => {
     finishCurrent = resolve;
     audioUrl = URL.createObjectURL(blob);
     audioEl = new Audio(audioUrl);
     audioEl.preservesPitch = !tv.shift;
-    audioEl.playbackRate = TEMPO.rate * tv.rate;
+    audioEl.playbackRate = rate ?? tv.rate; // di-set ulang tiap kalimat, sebelum play()
     audioEl.volume = tv.volume;
+    // Hanya lewat EQ bila konteksnya berjalan; konteks yang tertahan membuat audio senyap.
+    if (eqCtx?.state === "running") eqCtx.createMediaElementSource(audioEl).connect(eqInput);
     audioEl.onended = () => resolve(true);
     audioEl.onerror = () => resolve(false);
     if (bounds) {
@@ -309,7 +336,7 @@ function sentencesOf(text) {
 }
 
 // Hasil: true bila selesai, false bila dihentikan atau diganti ucapan lain.
-async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "menjelaskan" } = {}) {
+async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "menjelaskan", rate } = {}) {
   stopVoice();
   const id = runId;
   const neural = soundOn && !useBrowserVoice;
@@ -327,7 +354,7 @@ async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "men
         const audio = (await ttsBlob(line, tone)) || (await ttsBlob(line, tone));
         if (id !== runId) return false;
         neko.classList.add("is-speaking");
-        ok = audio ? await playBlob(audio, tone) : false;
+        ok = audio ? await playBlob(audio, tone, rate) : false;
         if (id !== runId) return false;
         releaseAudio();
         if (!ok && !voiceWarned) {
@@ -414,6 +441,7 @@ async function runDeck() {
     const done = await say(slide.narration.slice(from), {
       lead: from === 0 ? TEMPO.slideLead : 0,
       readWhenMuted: true,
+      rate: TEMPO.rate,
       onLine: (i) => {
         deck.line = from + i;
         caption(slide.narration[from + i]);
@@ -485,7 +513,7 @@ async function resumeDeck() {
   const transition = "Baik, kita lanjutkan presentasinya.";
   caption(transition);
   setStatus(`Kembali ke slide ${deck.index + 1}.`);
-  if (await say([transition], { readWhenMuted: true }) && deck.playing) runDeck();
+  if (await say([transition], { readWhenMuted: true, rate: TEMPO.rate }) && deck.playing) runDeck();
 }
 
 // Kembali diam. Bila presentasi terpotong pertanyaan, ia lanjut sendiri setelah beberapa detik.
