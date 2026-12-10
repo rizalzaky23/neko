@@ -41,7 +41,7 @@ const HAS_QUESTION = /\?|\b(apa|apakah|berapa|siapa|kenapa|mengapa|bagaimana|gim
 // Jawaban tampil di layar dan dibacakan, jadi aturan format persona dipastikan di sini:
 // model kadang menulis label nada ("Nada: **MENJELASKAN**"), markdown, emoji, baris
 // baru, atau membuka dengan "Sama-sama." padahal pengunjung tidak berterima kasih.
-const TONE_LABEL = /^\s*(arahan\s+)?nada\b[^\n.]{0,40}?\b(malu manja|malu|menjelaskan|bentak)\b[^\n]{0,60}?([.:)]+\s*|\n+)/i;
+const TONE_LABEL = /^\s*[^.!?\n]{0,30}?\bnada\b[^\n.]{0,40}?\b(malu manja|malu|menjelaskan|bentak)\b[^\n]{0,60}?([.:)]+\s*|\n+)/i;
 
 function cleanReply(raw, question) {
   let r = String(raw)
