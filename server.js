@@ -290,7 +290,11 @@ async function handleChat(req, res) {
       console.error(`[neko] upstream ${upstream.status}: ${text.slice(0, 300)}`);
       return sendJson(res, 502, { error: "Neko tidak bisa menghubungi layanan jawabannya. Cek 9router." });
     }
-    const reply = JSON.parse(text)?.choices?.[0]?.message?.content?.replace(/\s*[—–]\s*/g, ", ").trim();
+    const reply = JSON.parse(text)?.choices?.[0]?.message?.content
+      ?.replace(/\s*[—–]\s*/g, ", ")
+      // Persona melarang emoji, tapi model kadang tetap menambahkannya; suara akan membacanya.
+      .replace(/[\p{Extended_Pictographic}️‍]/gu, "")
+      .trim();
     if (!reply) return sendJson(res, 502, { error: "Jawaban kosong dari layanan. Coba tanya lagi." });
     sendJson(res, 200, { reply });
   } catch (err) {
