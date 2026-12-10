@@ -11,7 +11,6 @@ const chips = document.querySelectorAll(".chip");
 const soundBtn = $("soundBtn");
 const aboutBtn = $("aboutBtn");
 const aboutDialog = $("aboutDialog");
-const voiceSelect = $("voiceSelect");
 const stage = $("stage");
 const slideImg = $("slideImg");
 const slideCount = $("slideCount");
@@ -35,15 +34,18 @@ const TEMPO = {
   autoResume: 15000, // presentasi lanjut sendiri bila tidak ada pertanyaan lagi
 };
 
-/* Nada dari persona.md, dikalikan dengan TEMPO.rate.
-   rate: kecepatan; pitch: tinggi nada. Suara neural tidak punya pengatur nada,
-   jadi untuk pitch selain 1 kecepatan putar dibiarkan ikut menggeser nada
-   (bentak 1,3 = lebih cepat dan lebih tinggi, malu 0,85 = lebih pelan dan lebih rendah).
-   gap: jeda antar kalimat; malu terputus-putus, bentak beruntun. */
+/* Nada dari persona.md, dikalibrasi dari contoh suara di neko-suara (Ardi, pria).
+   Semua nada memakai suara yang sama; yang berubah hanya tempo, jeda, dan keras-pelan.
+   - rate dikalikan dengan TEMPO.rate.
+   - shift: geser nada ikut kecepatan. Hanya bentak, dan kecil (+10%): di contoh,
+     bentak lebih tinggi dari nada biasa, tapi geseran besar membuat suaranya
+     terdengar seperti orang lain.
+   - Malu di contoh sama tingginya dengan menjelaskan, hanya lebih pelan dan lebih banyak jeda.
+   - gap: jeda antar kalimat; malu terputus-putus, bentak beruntun. */
 const TONE_VOICE = {
-  malu: { rate: 0.85, pitch: 0.9, gap: 750 },
-  menjelaskan: { rate: 1, pitch: 1, gap: null },
-  bentak: { rate: 1.3, pitch: 1.3, gap: 120 },
+  malu: { rate: 0.9, shift: false, volume: 0.8, gap: 650 },
+  menjelaskan: { rate: 1, shift: false, volume: 1, gap: null },
+  bentak: { rate: 1.1, shift: true, volume: 1, gap: 120 },
 };
 
 // Cadangan bila server tidak mengirim tone. Sama dengan detectTone di server.js.
@@ -111,16 +113,13 @@ function caption(text) {
   nekoText.textContent = text;
 }
 
-/* Pilihan suara */
+/* Suara Neko satu dan tetap: suara neural dari server. Suara browser hanya
+   dipakai bila server memang tidak punya suara neural, dan kalau begitu
+   dipakai untuk semua kalimat. Tidak pernah dicampur dalam satu sesi. */
 let browserVoice = null;
-let ttsVoice = localStorage.getItem("nekoTtsVoice") || "";
-
-// Dipakai kalau /api/voices tidak bisa dihubungi. Hanya dua suara id-ID
-// Edge TTS yang tersedia di 9router saat diuji.
-const RECOMMENDED_VOICES = [
-  { id: "edge-tts/id-ID-ArdiNeural", label: "Ardi (pria)" },
-  { id: "edge-tts/id-ID-GadisNeural", label: "Gadis (wanita)" },
-];
+let useBrowserVoice = false;
+let voiceWarned = false;
+localStorage.removeItem("nekoTtsVoice"); // pilihan suara lama (Ardi/Gadis) sudah tidak dipakai
 
 function pickBrowserVoice() {
   const voices = speechSynthesis.getVoices();
@@ -134,55 +133,83 @@ if (canSpeak) {
   speechSynthesis.addEventListener("voiceschanged", pickBrowserVoice);
 }
 
-async function loadVoices() {
-  let list = RECOMMENDED_VOICES;
+async function checkVoice() {
   try {
-    const res = await fetch("/api/voices");
-    const data = await res.json().catch(() => ({}));
-    if (Array.isArray(data.voices) && data.voices.length) {
-      list = data.voices.filter((v) => v && v.id).map((v) => ({ id: v.id, label: v.label || v.id }));
-    }
-    if (!ttsVoice && data.default) ttsVoice = data.default;
-  } catch { /* pakai daftar rekomendasi */ }
-  voiceSelect.innerHTML = "";
-  for (const v of list) {
-    const opt = document.createElement("option");
-    opt.value = v.id;
-    opt.textContent = v.label;
-    voiceSelect.appendChild(opt);
-  }
-  // Pilihan lama di localStorage bisa sudah tidak ada di daftar.
-  voiceSelect.value = list.some((v) => v.id === ttsVoice) ? ttsVoice : list[0]?.id || "";
-  ttsVoice = voiceSelect.value;
-  voiceSelect.addEventListener("change", () => {
-    ttsVoice = voiceSelect.value;
-    localStorage.setItem("nekoTtsVoice", ttsVoice);
-  });
+    const data = await (await fetch("/api/health")).json();
+    useBrowserVoice = data.ttsConfigured === false && canSpeak;
+  } catch { /* server belum bisa dihubungi; tetap coba suara neural */ }
 }
 
 /* Mesin suara: membacakan kalimat satu per satu dengan jeda dari TEMPO.
-   Suara neural dari /api/tts; kalau gagal, kalimat itu dibacakan suara browser. */
+   Kalau satu kalimat gagal dibuat, kalimat itu tampil sebagai teks saja,
+   bukan dibacakan suara lain. */
 let runId = 0; // naik setiap kali ucapan dihentikan atau diganti; ucapan lama lalu berhenti sendiri
 let audioEl = null;
 let audioUrl = "";
 let finishCurrent = null;
+let stopTimer = null;
 const blobCache = new Map();
 
-// Hasil: { blob, speedApplied } atau null. speedApplied true berarti server TTS
-// sudah memakai kecepatan nada, jadi halaman tidak boleh mempercepat lagi.
+// Paling banyak 3 permintaan suara sekaligus, supaya 9router tidak kewalahan
+// saat satu slide dan slide berikutnya diminta bersamaan.
+let ttsActive = 0;
+const ttsQueue = [];
+function limited(task) {
+  return new Promise((resolve) => {
+    const run = () => {
+      ttsActive += 1;
+      task().then(resolve, () => resolve(null)).finally(() => {
+        ttsActive -= 1;
+        ttsQueue.shift()?.();
+      });
+    };
+    if (ttsActive < 3) run();
+    else ttsQueue.push(run);
+  });
+}
+
+// Edge TTS menaruh diam yang panjangnya berbeda-beda di awal dan akhir tiap klip
+// (sampai sekitar 1 detik setelah "!"). Bagian itu dilewati, supaya jeda antar
+// kalimat hanya dari TEMPO dan iramanya rata.
+const decoder = window.OfflineAudioContext ? new OfflineAudioContext(1, 1, 16000) : null;
+async function speechBounds(blob) {
+  if (!decoder) return null;
+  try {
+    const buf = await decoder.decodeAudioData(await blob.arrayBuffer());
+    const data = buf.getChannelData(0);
+    const step = Math.round(buf.sampleRate / 100); // potongan 10 ms
+    const rms = [];
+    for (let i = 0; i + step <= data.length; i += step) {
+      let sum = 0;
+      for (let j = i; j < i + step; j += 1) sum += data[j] * data[j];
+      rms.push(Math.sqrt(sum / step));
+    }
+    const floor = Math.max(0.01, Math.max(...rms) * 0.06);
+    const first = rms.findIndex((v) => v > floor);
+    const last = rms.length - 1 - [...rms].reverse().findIndex((v) => v > floor);
+    if (first < 0) return null;
+    return { start: Math.max(0, first / 100 - 0.03), end: Math.min(buf.duration, last / 100 + 0.12) };
+  } catch {
+    return null;
+  }
+}
+
+// Hasil: { blob, bounds } atau null.
 function ttsBlob(text, tone = "menjelaskan") {
-  const key = `${ttsVoice}|${tone}|${text}`;
+  const key = `${tone}|${text}`;
   if (!blobCache.has(key)) {
-    const request = fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, model: ttsVoice || undefined, tone }),
-    })
+    const request = limited(() =>
+      fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, tone }),
+      }),
+    )
       .then(async (res) => {
-        if (!res.ok) return null;
+        if (!res?.ok) return null;
         const blob = await res.blob();
         if (!blob.size) return null;
-        return { blob, speedApplied: res.headers.get("X-Neko-Speed-Applied") === "true" };
+        return { blob, bounds: await speechBounds(blob) };
       })
       .catch(() => null);
     request.then((audio) => {
@@ -195,6 +222,8 @@ function ttsBlob(text, tone = "menjelaskan") {
 }
 
 function releaseAudio() {
+  clearTimeout(stopTimer);
+  stopTimer = null;
   if (audioEl) {
     // Lepas handler dulu: mengosongkan src memicu "error".
     audioEl.onended = null;
@@ -219,16 +248,26 @@ function stopVoice() {
   pending?.(false);
 }
 
-function playBlob({ blob, speedApplied }, tone) {
+function playBlob({ blob, bounds }, tone) {
   const tv = TONE_VOICE[tone] || TONE_VOICE.menjelaskan;
   return new Promise((resolve) => {
     finishCurrent = resolve;
     audioUrl = URL.createObjectURL(blob);
     audioEl = new Audio(audioUrl);
-    audioEl.preservesPitch = tv.pitch === 1;
-    audioEl.playbackRate = TEMPO.rate * (speedApplied ? 1 : tv.rate);
+    audioEl.preservesPitch = !tv.shift;
+    audioEl.playbackRate = TEMPO.rate * tv.rate;
+    audioEl.volume = tv.volume;
     audioEl.onended = () => resolve(true);
     audioEl.onerror = () => resolve(false);
+    if (bounds) {
+      audioEl.currentTime = bounds.start;
+      // Berhenti tepat setelah suara terakhir, tanpa menunggu diam di ujung klip.
+      audioEl.onplaying = () => {
+        audioEl.onplaying = null;
+        const left = (bounds.end - audioEl.currentTime) / audioEl.playbackRate;
+        stopTimer = setTimeout(() => resolve(true), Math.max(0, left * 1000));
+      };
+    }
     audioEl.play().catch(() => resolve(false));
   });
 }
@@ -242,7 +281,8 @@ function playBrowser(text, tone) {
     u.lang = "id-ID";
     if (browserVoice) u.voice = browserVoice;
     u.rate = TEMPO.rate * tv.rate;
-    u.pitch = tv.pitch;
+    u.pitch = tv.shift ? 1.1 : 1;
+    u.volume = tv.volume;
     u.onend = () => resolve(true);
     u.onerror = () => resolve(false);
     speechSynthesis.speak(u);
@@ -272,7 +312,8 @@ function sentencesOf(text) {
 async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "menjelaskan" } = {}) {
   stopVoice();
   const id = runId;
-  if (soundOn) lines.forEach((line) => ttsBlob(line, tone)); // minta semua kalimat sekaligus agar tidak ada jeda menunggu
+  const neural = soundOn && !useBrowserVoice;
+  if (neural) lines.forEach((line) => ttsBlob(line, tone)); // minta di depan agar tidak ada jeda menunggu
   if (lead && !(await wait(lead, id))) return false;
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -280,13 +321,23 @@ async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "men
     const line = lines[i];
     onLine?.(i);
     if (soundOn) {
-      const audio = await ttsBlob(line, tone);
-      if (id !== runId) return false;
-      neko.classList.add("is-speaking");
-      let ok = audio ? await playBlob(audio, tone) : false;
-      if (id !== runId) return false;
-      releaseAudio();
-      if (!ok) ok = await playBrowser(line, tone);
+      let ok = false;
+      if (neural) {
+        // Permintaan yang gagal sudah dibuang dari cache, jadi panggilan kedua meminta ulang.
+        const audio = (await ttsBlob(line, tone)) || (await ttsBlob(line, tone));
+        if (id !== runId) return false;
+        neko.classList.add("is-speaking");
+        ok = audio ? await playBlob(audio, tone) : false;
+        if (id !== runId) return false;
+        releaseAudio();
+        if (!ok && !voiceWarned) {
+          voiceWarned = true;
+          setStatus("Suara Neko sedang tersendat. Kalimat yang tidak terbaca tetap tampil di gelembung.", true);
+        }
+      } else {
+        neko.classList.add("is-speaking");
+        ok = await playBrowser(line, tone);
+      }
       if (id !== runId) return false;
       finishCurrent = null;
       neko.classList.remove("is-speaking");
@@ -357,7 +408,7 @@ async function runDeck() {
     showSlide(deck.index);
     setStatus(`Neko mempresentasikan slide ${deck.index + 1}. Tekan tombol untuk bertanya.`);
     const upcoming = deck.slides[deck.index + 1];
-    if (soundOn && upcoming) upcoming.narration.forEach((line) => ttsBlob(line));
+    if (soundOn && !useBrowserVoice && upcoming) upcoming.narration.forEach((line) => ttsBlob(line));
 
     const from = deck.line;
     const done = await say(slide.narration.slice(from), {
@@ -635,5 +686,5 @@ setState("idle");
 if (!Recognition) {
   setStatus("Browser ini belum mendukung mikrofon. Ketik pertanyaan di bawah, atau buka di Chrome.");
 }
-loadVoices();
+checkVoice();
 loadDeck();

@@ -424,35 +424,6 @@ button {
   color: var(--error);
 }
 
-.voice-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.voice-label {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: var(--ink-2);
-}
-
-.voice-select {
-  min-height: 48px;
-  min-width: 0;
-  padding: 0 12px;
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 1rem;
-}
-
-.voice-select:hover {
-  border-color: var(--navy);
-}
-
 /* Tombol bicara: bayangan datar 4px seperti tombol START gospeak, ditekan = turun */
 .talk {
   width: 100%;

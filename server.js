@@ -76,24 +76,6 @@ function detectTone(question = "", reply = "") {
   return "menjelaskan";
 }
 
-// Hanya suara di daftar ini yang boleh diminta halaman, supaya key 9router
-// tidak bisa dipakai untuk model lain. Format NEKO_TTS_VOICES: "id|label,id|label".
-const TTS_VOICES = parseVoices(
-  process.env.NEKO_TTS_VOICES ||
-    "edge-tts/id-ID-ArdiNeural|Ardi (pria),edge-tts/id-ID-GadisNeural|Gadis (wanita)",
-);
-if (!TTS_VOICES.some((v) => v.id === TTS_MODEL)) TTS_VOICES.unshift({ id: TTS_MODEL, label: TTS_MODEL });
-
-function parseVoices(spec) {
-  return spec
-    .split(",")
-    .map((item) => {
-      const [id, label] = item.split("|").map((s) => s.trim());
-      return id ? { id, label: label || id } : null;
-    })
-    .filter(Boolean);
-}
-
 const SYSTEM_PROMPT = [
   readFileSync(join(ROOT, "knowledge/persona.md"), "utf8"),
   "=== MATERI PROYEK ===",
@@ -217,10 +199,10 @@ async function handleTts(req, res) {
   if (text.length > TTS_MAX_CHARS) {
     return sendJson(res, 400, { error: "Teks terlalu panjang untuk satu kali bacaan." });
   }
-  // Suara dari halaman dipakai hanya kalau ada di daftar; selain itu pakai .env.
-  const requested = String(body?.model || "").trim();
-  const model = TTS_VOICES.some((v) => v.id === requested) ? requested : TTS_MODEL;
-  const voice = String(body?.voice || TTS_VOICE).trim().slice(0, 64);
+  // Neko punya satu suara tetap dari .env (paling dekat dengan contoh suara di
+  // neko-suara: pria, nada dasar sekitar 110 Hz). Halaman tidak bisa menggantinya.
+  const model = TTS_MODEL;
+  const voice = TTS_VOICE;
   // Nada dari halaman; kalau tidak ada, ditebak dari teksnya. speed eksplisit menang.
   const toneIn = String(body?.tone || "").toLowerCase();
   const tone = TONE_SPEEDS[toneIn] ? toneIn : detectTone("", text);
@@ -284,7 +266,19 @@ function chunkText(text, max) {
   return chunks;
 }
 
+// 9router sesekali menjawab 502 untuk satu potongan. Coba sekali lagi sebelum
+// menyerah, karena kalimat yang gagal tidak boleh dibacakan dengan suara lain.
 async function synthesize(input, model, voice, speed = TTS_SPEED) {
+  try {
+    return await synthesizeOnce(input, model, voice, speed);
+  } catch (err) {
+    if (err.name === "TimeoutError") throw err;
+    await new Promise((r) => setTimeout(r, 400));
+    return synthesizeOnce(input, model, voice, speed);
+  }
+}
+
+async function synthesizeOnce(input, model, voice, speed) {
   const upstream = await fetch(`${TTS_BASE}/audio/speech`, {
     method: "POST",
     headers: {
@@ -307,12 +301,6 @@ async function synthesize(input, model, voice, speed = TTS_SPEED) {
   const audio = Buffer.from(await upstream.arrayBuffer());
   if (!audio.length) throw new Error("audio kosong");
   return audio;
-}
-
-// Daftar suara diambil dari .env, bukan dari 9router: /audio/voices di 9router
-// butuh parameter provider dan sempat 502 saat diuji.
-function handleVoices(_req, res) {
-  sendJson(res, 200, { voices: TTS_VOICES, default: TTS_MODEL });
 }
 
 async function handleChat(req, res) {
@@ -391,7 +379,6 @@ async function serveStatic(req, res) {
 createServer((req, res) => {
   if (req.url === "/api/chat" && req.method === "POST") return handleChat(req, res);
   if (req.url === "/api/tts" && req.method === "POST") return handleTts(req, res);
-  if (req.url === "/api/voices" && req.method === "GET") return handleVoices(req, res);
   if (req.url === "/api/health") return sendJson(res, 200, { ok: true, configured: Boolean(MODEL), ttsConfigured: Boolean(TTS_MODEL) });
   if (req.method === "GET" || req.method === "HEAD") return serveStatic(req, res);
   res.writeHead(405).end();

@@ -23,14 +23,29 @@ Untuk dipakai dari perangkat lain (misalnya tablet di booth), mikrofon hanya dii
 | `NEKO_API_KEY` | API key 9router |
 | `NEKO_MODEL` | Model di 9router. Sudah diuji: `kr/claude-haiku-4.5` (jawaban 1-4 detik) |
 | `PORT` | Port server, bawaan 3000 |
-| `NEKO_TTS_MODEL` | Suara neural bawaan. Bawaan: `edge-tts/id-ID-ArdiNeural` |
-| `NEKO_TTS_VOICES` | Pilihan di dropdown "Suara Neko", format `id\|label,id\|label`. Halaman hanya boleh memakai suara di daftar ini |
+| `NEKO_TTS_MODEL` | Suara Neko, satu untuk semua. Bawaan: `edge-tts/id-ID-ArdiNeural` |
 | `NEKO_TTS_BASE`, `NEKO_TTS_KEY` | Opsional, bila TTS memakai alamat atau key yang berbeda dari jawaban |
 | `NEKO_TTS_SPEED` | Kecepatan bicara, bawaan 1 |
 
 ### Suara
 
-Neko membacakan jawaban dengan suara neural dari 9router (`/audio/speech`). Di 9router saat diuji, suara Bahasa Indonesia yang tersedia adalah `edge-tts/id-ID-ArdiNeural` (pria) dan `edge-tts/id-ID-GadisNeural` (wanita), masing-masing 3-4 detik per jawaban. Kalau suara neural gagal, Neko otomatis memakai suara bawaan browser. Pilihan suara di halaman disimpan di browser itu.
+Neko membacakan jawaban dengan suara neural dari 9router (`/audio/speech`). Suaranya satu dan tetap, yaitu `edge-tts/id-ID-ArdiNeural`, dan tidak ada pilihan suara di halaman. Dari suara yang tersedia di 9router, Ardi paling dekat dengan contoh suara Neko di folder `neko-suara`: suara pria dengan nada dasar sekitar 110 Hz.
+
+Supaya suaranya tidak tiba-tiba berubah:
+
+- Kalau 9router gagal membuat satu kalimat, server mencoba sekali lagi, lalu halaman juga meminta ulang. Kalau masih gagal, kalimat itu tampil sebagai teks saja. Suara browser tidak pernah menyelip di tengah jawaban.
+- Suara browser hanya dipakai bila server memang tidak punya suara neural, dan kalau begitu dipakai untuk semua kalimat.
+- Diam di awal dan akhir tiap klip Edge TTS dipotong, jadi jeda antar kalimat selalu sama.
+
+Nada dibuat dari suara yang sama, mengikuti contoh di `neko-suara` (konstanta `TONE_VOICE` di `public/app.js`):
+
+| Nada | Kecepatan | Tinggi nada | Jeda antar kalimat | Keras |
+|---|---|---|---|---|
+| Malu manja | 0,9 | sama | 650 ms | 80% |
+| Menjelaskan | 1 | sama | 450 ms (900 ms setelah tanya) | 100% |
+| Bentak | 1,1 | naik sekitar 10% | 120 ms | 100% |
+
+Di contoh suara, bentak memang lebih tinggi dari nada biasa. Geseran nada sengaja dibatasi sekitar 10%, karena geseran yang lebih besar membuat suaranya terdengar seperti orang lain.
 
 `.env` tidak ikut di-commit.
 
