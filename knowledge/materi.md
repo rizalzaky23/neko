@@ -5,7 +5,7 @@ Tiga sumber:
 - [COLAB] Notebook Google Colab "riset_CBL baru 1" (regresi jalur, uji Sobel, SEM semopy, dan bootstrap untuk 3 hipotesis).
 - [LAPORAN] PDF "Laporan Analisis SEM Riset CBL 3 Hipotesis" (6 halaman, disusun 11 Desember 2026 dari Colab dan spreadsheet datanya).
 
-Catatan (WAJIB): slide Canva, notebook Colab, dan laporan sudah sama-sama memakai 3 hipotesis, dan ketiganya DITOLAK menurut bootstrap. Materi TIDAK menulis alasan statistik memilih bootstrap (misalnya "lebih robust" atau "lebih konservatif"); bila ditanya kenapa hasil ML, OLS, atau Sobel berbeda dengan bootstrap, sebutkan saja bahwa keputusan akhir mengikuti satu metode, yaitu bootstrap SEM, agar konsisten, tanpa menambah alasan.
+Catatan (WAJIB): slide Canva, notebook Colab, dan laporan sudah sama-sama memakai 3 hipotesis, dan ketiganya DITOLAK menurut bootstrap. Materi TIDAK menulis alasan statistik memilih bootstrap (misalnya "lebih robust" atau "lebih konservatif"); bila ditanya kenapa hasil ML, OLS, atau Sobel berbeda dengan bootstrap, sebutkan saja bahwa keputusan akhir mengikuti satu metode, yaitu bootstrap SEM, agar konsisten, tanpa menambah alasan (jangan menyebut perbedaan asumsi, ukuran sampel, atau sifat metode sebagai penyebab). Aturan umum: jangan menambah tafsiran, penyebab, atau arti statistik yang tidak tertulis di materi ini.
 
 ---
 
@@ -55,7 +55,7 @@ Penelitian ini menguji pengaruh kompetensi digital (X1) dan intensitas media sos
 | M Efikasi Diri Karier | 8 | 3,953 | 0,582 | Mediasi |
 | Y Keyakinan Keputusan Karier | 9 | 3,734 | 0,591 | Dependen |
 
-X1 memakai 12 butir: KD5 dan KD12 dikeluarkan karena tidak valid. Efikasi diri karier dan kompetensi digital memiliki skor tertinggi; intensitas media sosial terendah.
+X1 memakai 12 butir: KD5 dan KD12 dikeluarkan karena tidak valid. Urutan rata-rata dari tertinggi: M efikasi diri karier 3,953 (TERTINGGI), X1 kompetensi digital 3,864 (kedua), Y keyakinan keputusan karier 3,734 (ketiga), X2 intensitas media sosial 3,159 (TERENDAH).
 
 ## [CANVA] Slide 8: Reliabilitas & validitas butir
 
@@ -187,7 +187,7 @@ Terima kasih. Kelompok MSPD Hebyatt, Sistem Informasi UPN "Veteran" Yogyakarta.
 
 Statistik deskriptif (99 responden, skala 1-5): X1 mean 3,86 (SD 0,49); X2 mean 3,16 (SD 0,69); M mean 3,95 (SD 0,58); Y mean 3,73 (SD 0,59).
 
-Cronbach's alpha (semua di atas 0,70, reliabel): X1 0,744; X2 0,728; M 0,842; Y 0,808.
+Cronbach's alpha (semua di atas 0,70, reliabel): X1 0,744; X2 0,728; M 0,842; Y 0,808. Alpha dihitung dari butir kuesioner (KD, IMS, ED, KKK); jangan dicampur dengan outer loading SEM (X1.1, M1, Y1, dan seterusnya), itu analisis yang berbeda.
 
 Validitas butir: semua butir valid kecuali KD5 (r 0,129) dan KD12 (r 0,123), yang karena itu dikeluarkan dari skor X1. Butir lain r 0,237 sampai 0,648.
 
@@ -200,7 +200,7 @@ Uji asumsi: normalitas Shapiro-Wilk p 0,061 (persamaan M) dan 0,107 (persamaan Y
 Uji Sobel dari regresi: H1 efek 0,283 (z 3,442, p 0,0006); H2 efek 0,049 (z 1,511, p 0,131); H3 koefisien 0,417 (p 0,0001).
 
 SEM (estimasi tak terstandar semopy): M~X1 0,806 (p 0,0001); M~X2 0,049 (p 0,553); Y~M 0,498 (p 0,034); Y~X1 0,694 (p 0,026); Y~X2 -0,016 (p 0,806). Sobel dari SEM: H1 efek 0,401 (p 0,063); H2 0,025 (p 0,568); H3 0,498 (p 0,034).
-Kecocokan model SEM: chi² 95,90 (df 59, p 0,0017), CFI 0,895, TLI 0,861, GFI 0,776, AGFI 0,704, RMSEA 0,080.
+Kecocokan model SEM: chi² 95,90 (df 59, p 0,0017), CFI 0,895, TLI 0,861, GFI 0,776, AGFI 0,704, RMSEA 0,080. Notebook hanya mencetak angka-angka ini, tanpa batas kriteria dan tanpa tafsiran baik/buruk. Jangan menafsirkannya (misalnya CFI BUKAN persentase variasi yang dijelaskan); sebutkan angkanya saja.
 
 Koefisien jalur terstandar (data asli): a1 X1 -> M 0,690; a2 X2 -> M 0,105; b M -> Y 0,380.
 
