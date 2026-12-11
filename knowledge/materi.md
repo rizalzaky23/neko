@@ -2,7 +2,9 @@
 
 Dua sumber:
 - [CANVA] Slide presentasi "Metode Survey dan Pengolahan Data" (17 halaman).
-- [COLAB] Notebook Google Colab "riset_CBL" (analisis SEM dengan Python/semopy).
+- [COLAB] Notebook Google Colab "riset_CBL baru 1" (regresi jalur, uji Sobel, SEM semopy, dan bootstrap untuk 3 hipotesis).
+
+Catatan versi (WAJIB): notebook Colab sudah diperbarui menjadi 3 hipotesis dan ketiganya DITOLAK menurut bootstrap (lihat bagian [COLAB]). Bagian [CANVA] di bawah masih dari slide versi lama (H1-H7, beberapa "diterima"). Untuk pertanyaan tentang hipotesis, hasil uji hipotesis, atau kesimpulan penelitian, jawab memakai bagian [COLAB] terbaru. Bagian [CANVA] tetap dipakai untuk judul, anggota, latar belakang, profil responden, outer loading, dan keterbatasan.
 
 ---
 
@@ -160,39 +162,61 @@ Terima kasih. Kelompok MSPD Hebyatt, Sistem Informasi UPN "Veteran" Yogyakarta.
 
 ---
 
-## [COLAB] Notebook "riset_CBL": alur kode
+## [COLAB] Notebook "riset_CBL baru 1" (versi terbaru, 3 hipotesis): alur kode
 
-1. Instal dan impor library: `semopy` (analisis SEM), `pandas` (dataframe), `numpy` (hitung), `matplotlib` (visualisasi), `statsmodels` (VIF).
-2. Data dibaca langsung dari Google Sheets lewat URL ekspor CSV (`pd.read_csv`). Data awal berukuran 107 baris x 17 kolom: ID, Angkatan, Jenis Kelamin, Platform, X1.1-X1.5, X2.1-X2.2, M1-M3, Y1-Y3. Tidak ada data kosong (jumlah NaN = 0).
-3. Dua sheet dipakai: Data_Dimensi (skor dimensi untuk SEM) dan Data_Butir (38 butir asli kuesioner).
-4. Penyaringan responden "ngasal": varians 38 butir asli dihitung per responden (sama seperti rumus `=VAR(H2:AS2)` di spreadsheet). Responden dengan varians <= 0,30 dibuang. Hasil: 8 responden dibuang, data valid 99 baris.
-5. Kompetensi digital di Data_Butir memakai kolom KD1-KD14 (14 butir); notebook juga menjumlahkannya menjadi skor X_1.
-6. Model SEM (sintaks semopy/lavaan):
-   - Measurement model: X1 =~ X1.1 + X1.2 + X1.3 + X1.4 + X1.5; X2 =~ X2.1 + X2.2; Y =~ Y1 + Y2 + Y3; M =~ M1 + M2 + M3
-   - Structural model: M ~ X1 (H1, jalur a1); M ~ X2 (H2, jalur a2); Y ~ M (H3, jalur b); Y ~ X1 (H4, jalur c1); Y ~ X2 (H5, jalur c2)
-7. Model di-fit dua kali: dengan estimator DWLS (alasan di kode: data kuesioner skala Likert) dan dengan Maximum Likelihood (ML) biasa. Diagram model disimpan sebagai `model_skripsi.png` lewat `semopy.semplot`.
-8. Efek mediasi dihitung manual dari koefisien terstandar: H6 = a1 x b, H7 = a2 x b.
-9. VIF dihitung dengan `statsmodels` untuk indikator X1.1-X1.5, X2.1, X2.2, M1-M3.
-10. Bootstrapping: 5.000 resample, seed 42, percentile 95% CI, p-value bootstrap = 2 x min(proporsi <= 0, proporsi >= 0). Resample gagal konvergen dilewati; hasilnya 5.000 dari 5.000 berhasil. VAF = a1b / (a1b + c1).
+1. Instal dan impor: `semopy` (SEM), `pandas`, `numpy`, `matplotlib`, `statsmodels` (regresi OLS, VIF, uji asumsi), `scipy` (uji Shapiro-Wilk, uji Sobel).
+2. Data dibaca dari Google Sheets lewat URL ekspor CSV. Data awal 107 baris x 17 kolom (ID, Angkatan, Jenis Kelamin, Platform, X1.1-X1.5, X2.1-X2.2, M1-M3, Y1-Y3). Tidak ada data kosong.
+3. Dua sheet: Data_Dimensi (skor dimensi untuk SEM) dan Data_Butir (38 butir asli kuesioner).
+4. Penyaringan responden "ngasal": varians 38 butir per responden (seperti `=VAR(H2:AS2)` di spreadsheet). Varians <= 0,30 dibuang: 8 responden dibuang, tersisa 99 responden valid.
+5. Skor variabel = rata-rata butir (skala 1-5):
+   - X1 Kompetensi Digital: KD1-KD14 tanpa KD5 dan KD12 (12 butir)
+   - X2 Intensitas Media Sosial: IMS1-IMS7 (7 butir)
+   - M Efikasi Diri: ED1-ED3 dan ED5-ED9, tanpa ED4 (8 butir)
+   - Y Keyakinan Keputusan Karier: KKK1-KKK9 (9 butir)
+   - JK (jenis kelamin) dipakai sebagai variabel kontrol di regresi: laki-laki = 0, perempuan = 1.
+6. Uji reliabilitas (Cronbach's alpha), uji validitas butir (korelasi butir dengan total butir lain, r tabel 0,198 untuk n = 99), regresi analisis jalur (OLS), uji asumsi, dan uji Sobel.
+7. Model SEM semopy: X1 =~ X1.1 + X1.2 + X1.3 + X1.4 + X1.5; X2 =~ X2.1 + X2.2; Y =~ Y1 + Y2 + Y3; M =~ M1 + M2 + M3. Jalur: M ~ X1 (a1), M ~ X2 (a2), Y ~ M (b), Y ~ X1 (c1), Y ~ X2 (c2). Diagram disimpan sebagai `model_skripsi.png`.
+8. Uji hipotesis akhir: percentile bootstrap 5.000 resample, seed 42, dari koefisien terstandar. Hipotesis diterima bila 95% CI tidak memuat nol dan estimasinya positif.
+
+## [COLAB] Tiga hipotesis (bunyi di notebook)
+
+- H1: Kompetensi digital berpengaruh positif dan signifikan terhadap keyakinan keputusan karier melalui efikasi diri pada mahasiswa Sistem Informasi UPN "Veteran" Yogyakarta angkatan 2025.
+- H2: Intensitas penggunaan media sosial berpengaruh positif dan signifikan terhadap keyakinan keputusan karier melalui efikasi diri pada mahasiswa Sistem Informasi UPN "Veteran" Yogyakarta angkatan 2025.
+- H3: Efikasi diri berpengaruh positif dan signifikan terhadap keyakinan keputusan karier mahasiswa Sistem Informasi UPN "Veteran" Yogyakarta angkatan 2025.
 
 ## [COLAB] Output penting
 
-Hasil ML (terstandar): M~X1 0,690 (z 3,867, p 0,00011); M~X2 0,105 (p 0,553); Y~M 0,380 (p 0,034); Y~X1 0,454 (p 0,0255); Y~X2 -0,026 (p 0,806).
-Loading ML: X1.1 0,599; X1.2 0,644; X1.3 0,667; X1.4 0,373; X1.5 0,466; X2.1 1,000; X2.2 0,368 (p 0,463); Y1 0,678; Y2 0,735; Y3 0,648; M1 0,661; M2 0,780; M3 0,875.
+Statistik deskriptif (99 responden, skala 1-5): X1 mean 3,86 (SD 0,49); X2 mean 3,16 (SD 0,69); M mean 3,95 (SD 0,58); Y mean 3,73 (SD 0,59).
 
-Hasil DWLS (terstandar): M~X1 0,651 (p 0,00008); M~X2 0,172 (p 0,149); Y~M 0,401 (p 0,031); Y~X1 0,417 (p 0,035); Y~X2 0,035 (p 0,729).
+Cronbach's alpha (semua di atas 0,70, reliabel): X1 0,744; X2 0,728; M 0,842; Y 0,808.
 
-VIF: X1.1 1,528; X1.2 1,533; X1.3 1,549; X1.4 1,283; X1.5 1,344; X2.1 1,379; X2.2 1,394; M1 1,664; M2 2,308; M3 2,753.
+Validitas butir: semua butir valid kecuali KD5 (r 0,129) dan KD12 (r 0,123), yang karena itu dikeluarkan dari skor X1. Butir lain r 0,237 sampai 0,648.
 
-Bootstrap (output notebook):
-- H6 tidak langsung X1: est 0,262, SE 0,662, CI [-0,029; 0,887], p 0,068
-- H4 langsung X1: est 0,454, SE 0,370, CI [-0,340; 0,906], p 0,158
-- Total X1: est 0,716, SE 0,697, CI [0,393; 0,963], p 0,007, signifikan
-- H7 tidak langsung X2: est 0,040, SE 0,632, CI [-0,063; 0,271], p 0,401
-- H5 langsung X2: est -0,026, SE 0,216, CI [-0,326; 0,323], p 0,934
-- Total X2: est 0,014, SE 0,690, CI [-0,259; 0,373], p 0,792
-- VAF X1 = 36,6%. VAF X2 tercetak 293,0% (angka ini tidak bermakna karena total efek X2 hampir nol).
+Regresi analisis jalur (OLS, dengan kontrol JK):
+- Persamaan 1, M = f(X1, X2, JK): R² 0,303. X1 0,679 (p < 0,001), X2 0,117 (p 0,109), JK 0,099 (p 0,325).
+- Persamaan 2, Y = f(X1, X2, M, JK): R² 0,376. X1 0,370 (p 0,005), X2 0,019 (p 0,788), M 0,417 (p < 0,001), JK -0,157 (p 0,108).
 
-Catatan selisih: p-value bootstrap untuk H7, H5, dan total X2 di notebook (0,401 / 0,934 / 0,792) sedikit berbeda dari slide (0,404 / 0,938 / 0,796). Kesimpulannya sama: tidak signifikan. Bila ditanya, sebutkan angka slide dan bahwa notebook mencetak angka yang sedikit berbeda.
+Uji asumsi: normalitas Shapiro-Wilk p 0,061 (persamaan M) dan 0,107 (persamaan Y), normal. Breusch-Pagan p 0,222 (M, aman) dan 0,013 (Y, ada indikasi heteroskedastisitas). VIF 1,00-1,43, bebas multikolinearitas.
 
-Notebook juga memunculkan peringatan semopy saat bootstrap ("divide by zero" dan "Fisher Information Matrix is not PD"); ini peringatan teknis dan tidak menghentikan proses.
+Uji Sobel dari regresi: H1 efek 0,283 (z 3,442, p 0,0006); H2 efek 0,049 (z 1,511, p 0,131); H3 koefisien 0,417 (p 0,0001).
+
+SEM (estimasi tak terstandar semopy): M~X1 0,806 (p 0,0001); M~X2 0,049 (p 0,553); Y~M 0,498 (p 0,034); Y~X1 0,694 (p 0,026); Y~X2 -0,016 (p 0,806). Sobel dari SEM: H1 efek 0,401 (p 0,063); H2 0,025 (p 0,568); H3 0,498 (p 0,034).
+Kecocokan model SEM: chi² 95,90 (df 59, p 0,0017), CFI 0,895, TLI 0,861, GFI 0,776, AGFI 0,704, RMSEA 0,080.
+
+Koefisien jalur terstandar (data asli): a1 X1 -> M 0,690; a2 X2 -> M 0,105; b M -> Y 0,380.
+
+HASIL UJI HIPOTESIS BOOTSTRAP (keputusan akhir di notebook), 5.000 dari 5.000 resample berhasil:
+| Hipotesis | Estimasi | 95% CI | Keputusan |
+|---|---|---|---|
+| H1: X1 -> M -> Y (a1 x b) | 0,262 | [-0,029; 0,887] | Tidak signifikan, ditolak |
+| H2: X2 -> M -> Y (a2 x b) | 0,040 | [-0,063; 0,271] | Tidak signifikan, ditolak |
+| H3: M -> Y (b) | 0,380 | [-0,027; 1,074] | Tidak signifikan, ditolak |
+
+Ketiga CI memuat angka nol, jadi ketiga hipotesis ditolak.
+
+## Tafsiran yang tertulis di notebook (pakai ini, jangan menafsir sendiri)
+
+- Keputusan hipotesis mengikuti bootstrap: H1, H2, dan H3 semuanya ditolak karena 95% CI memuat nol.
+- Regresi OLS dan uji Sobel memberi hasil berbeda untuk H1 dan H3 (keduanya signifikan di sana). Bila ditanya, sebutkan bahwa notebook memakai bootstrap sebagai keputusan akhir, dan regresi/Sobel adalah analisis pendukung.
+- Hipotesis ditolak berarti pengaruhnya belum terbukti signifikan pada sampel 99 responden ini, bukan terbukti tidak ada.
+- Notebook memunculkan peringatan teknis semopy saat bootstrap ("divide by zero", "Fisher Information Matrix is not PD"); proses tetap selesai.

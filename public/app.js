@@ -175,11 +175,11 @@ function initEq() {
 addEventListener("pointerdown", initEq, { once: true });
 addEventListener("keydown", initEq, { once: true });
 
-// Paling banyak 3 permintaan suara sekaligus, supaya 9router tidak kewalahan
-// saat satu slide dan slide berikutnya diminta bersamaan.
+// Persiapan (slide berikutnya) paling banyak 3 permintaan sekaligus. Kalimat ucapan yang
+// sedang berjalan (urgent) langsung dikirim; server yang mengurutkan dan mendahulukannya.
 let ttsActive = 0;
 const ttsQueue = [];
-function limited(task) {
+function limited(task, urgent) {
   return new Promise((resolve) => {
     const run = () => {
       ttsActive += 1;
@@ -188,10 +188,14 @@ function limited(task) {
         ttsQueue.shift()?.();
       });
     };
-    if (ttsActive < 3) run();
+    if (urgent || ttsActive < 3) run();
     else ttsQueue.push(run);
   });
 }
+
+// Dibatalkan saat ucapan dihentikan atau diganti, supaya sisa kalimat lama tidak
+// mengantre di depan jawaban baru.
+let speechAbort = new AbortController();
 
 // Edge TTS menaruh diam yang panjangnya berbeda-beda di awal dan akhir tiap klip
 // (sampai sekitar 1 detik setelah "!"). Bagian itu dilewati, supaya jeda antar
@@ -221,15 +225,22 @@ async function speechBounds(blob) {
 
 // Hasil: { blob, bounds, speedApplied, voice } atau null. speedApplied: server (Piper)
 // sudah memakai kecepatan nada, jadi halaman tidak mempercepat lagi.
-function ttsBlob(text, tone = "menjelaskan") {
+function ttsBlob(text, tone = "menjelaskan", urgent = false) {
   const key = `${tone}|${text}`;
+  if (blobCache.get(key)?.signal?.aborted) blobCache.delete(key);
   if (!blobCache.has(key)) {
-    const request = limited(() =>
-      fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, tone }),
-      }),
+    const signal = urgent ? speechAbort.signal : undefined;
+    const timeout = AbortSignal.timeout?.(45_000);
+    const signals = [signal, timeout].filter(Boolean);
+    const request = limited(
+      () =>
+        fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, tone, urgent }),
+          signal: signals.length > 1 && AbortSignal.any ? AbortSignal.any(signals) : signals[0],
+        }),
+      urgent,
     )
       .then(async (res) => {
         if (!res?.ok) return null;
@@ -244,12 +255,12 @@ function ttsBlob(text, tone = "menjelaskan") {
       })
       .catch(() => null);
     request.then((audio) => {
-      if (!audio) blobCache.delete(key);
+      if (!audio && blobCache.get(key)?.request === request) blobCache.delete(key);
     });
-    blobCache.set(key, request);
+    blobCache.set(key, { request, signal });
     if (blobCache.size > 150) blobCache.delete(blobCache.keys().next().value);
   }
-  return blobCache.get(key);
+  return blobCache.get(key).request;
 }
 
 function releaseAudio() {
@@ -271,6 +282,8 @@ function releaseAudio() {
 
 function stopVoice() {
   runId += 1;
+  speechAbort.abort();
+  speechAbort = new AbortController();
   const pending = finishCurrent;
   finishCurrent = null;
   releaseAudio();
@@ -347,7 +360,7 @@ async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "men
   stopVoice();
   const id = runId;
   const neural = soundOn && !useBrowserVoice;
-  if (neural) lines.forEach((line) => ttsBlob(line, tone)); // minta di depan agar tidak ada jeda menunggu
+  if (neural) lines.forEach((line) => ttsBlob(line, tone, true)); // minta di depan agar tidak ada jeda menunggu
   if (lead && !(await wait(lead, id))) return false;
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -358,7 +371,9 @@ async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "men
       let ok = false;
       if (neural) {
         // Permintaan yang gagal sudah dibuang dari cache, jadi panggilan kedua meminta ulang.
-        const audio = (await ttsBlob(line, tone)) || (await ttsBlob(line, tone));
+        let audio = await ttsBlob(line, tone, true);
+        if (id !== runId) return false; // jangan minta ulang kalimat dari ucapan yang sudah diganti
+        audio ||= await ttsBlob(line, tone, true);
         if (id !== runId) return false;
         neko.classList.add("is-speaking");
         ok = audio ? await playBlob(audio, tone, rate) : false;

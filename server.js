@@ -220,7 +220,9 @@ async function handleTts(req, res) {
     let audio = ttsCache.get(key);
     if (!audio) {
       if (PIPER_URL) {
-        audio = await withRetry(() => synthesizePiper(text, speed));
+        let gone = false;
+        res.on("close", () => { gone = true; });
+        audio = await piperAudio(key, text, speed, body?.urgent === true, () => gone);
       } else {
         const parts = await Promise.all(chunkText(text, TTS_CHUNK_CHARS).map((chunk) => synthesize(chunk, model, voice, speed)));
         audio = Buffer.concat(parts);
@@ -238,11 +240,59 @@ async function handleTts(req, res) {
     });
     res.end(audio);
   } catch (err) {
+    if (res.destroyed) return;
     console.error("[neko] tts failed:", err.message);
     sendJson(res, 502, {
       error: PIPER_URL ? "Suara Piper tidak bisa dihubungi. Cek container piper." : "Layanan suara tidak bisa dihubungi. Cek 9router dan NEKO_TTS_MODEL.",
     });
   }
+}
+
+// Di CPU server, sintesis Piper yang berjalan bersamaan saling memperlambat (diukur: satu per satu
+// sekitar 2 detik, enam sekaligus 18-23 detik dan bisa melewati batas waktu). Karena itu Piper
+// mengerjakan satu kalimat sekali jalan. Kalimat yang sedang ditunggu (urgent) didahulukan dari
+// persiapan slide berikutnya, dan permintaan yang sudah ditinggal halaman dilewati.
+const piperQueue = [];
+const piperJobs = new Map();
+let piperBusy = false;
+
+function enqueuePiper(job) {
+  const at = job.urgent ? piperQueue.findIndex((j) => !j.urgent) : -1;
+  if (at < 0) piperQueue.push(job);
+  else piperQueue.splice(at, 0, job);
+}
+
+function piperAudio(key, text, speed, urgent, gone) {
+  let job = piperJobs.get(key);
+  if (job) {
+    job.gone = () => false; // ada peminta lain yang masih menunggu
+    if (urgent && !job.urgent && piperQueue.includes(job)) {
+      piperQueue.splice(piperQueue.indexOf(job), 1);
+      job.urgent = true;
+      enqueuePiper(job);
+    }
+    return job.promise;
+  }
+  job = { urgent, gone };
+  job.promise = new Promise((resolve, reject) => {
+    job.run = () => withRetry(() => synthesizePiper(text, speed)).then(resolve, reject);
+    job.cancel = () => reject(new Error("ditinggal halaman"));
+  }).finally(() => piperJobs.delete(key));
+  piperJobs.set(key, job);
+  enqueuePiper(job);
+  pumpPiper();
+  return job.promise;
+}
+
+async function pumpPiper() {
+  if (piperBusy) return;
+  piperBusy = true;
+  while (piperQueue.length) {
+    const job = piperQueue.shift();
+    if (job.gone()) job.cancel();
+    else await job.run();
+  }
+  piperBusy = false;
 }
 
 async function synthesizePiper(text, speed) {

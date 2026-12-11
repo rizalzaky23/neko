@@ -60,6 +60,7 @@ Supaya suaranya tidak tiba-tiba berubah:
 - Kalau satu kalimat gagal dibuat, server mencoba sekali lagi, lalu halaman juga meminta ulang. Kalau masih gagal, kalimat itu tampil sebagai teks saja. Suara lain tidak pernah menyelip di tengah jawaban.
 - Suara browser hanya dipakai bila server memang tidak punya suara, dan kalau begitu dipakai untuk semua kalimat.
 - Diam di awal dan akhir tiap klip dipotong, jadi jeda antar kalimat selalu sama.
+- Piper mengerjakan satu kalimat sekali jalan, karena di CPU server sintesis bersamaan saling memperlambat (diukur: satu per satu sekitar 2 detik, enam sekaligus 18 sampai 23 detik). Kalimat yang sedang ditunggu didahulukan dari persiapan slide berikutnya. Saat ucapan dihentikan atau diganti, misalnya karena pengunjung bertanya, sisa kalimat lama dibatalkan, jadi jawabannya tidak perlu mengantre.
 - EQ `VOICE_EQ` di `public/app.js` hanya untuk Ardi: EQ itu mendekatkan warna suara Ardi ke contoh di `neko-suara`, dan tidak dipakai untuk Piper.
 
 `.env` tidak ikut di-commit.
