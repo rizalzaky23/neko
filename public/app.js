@@ -400,6 +400,8 @@ async function say(lines, { onLine, lead = 0, readWhenMuted = false, tone = "men
 }
 
 /* Presentasi */
+// Nomor versi deploy dari alamat app.js, supaya gambar slide baru tidak tertahan cache.
+const ASSET_QUERY = new URL(document.currentScript?.src || location.href).search;
 const deck = { slides: [], index: 0, line: 0, playing: false, loop: true, finished: false, resumeAfterAnswer: false };
 let autoResumeTimer = null;
 
@@ -418,13 +420,13 @@ async function loadDeck() {
 function showSlide(i) {
   deck.index = i;
   const slide = deck.slides[i];
-  slideImg.src = `slides/${slide.file}`;
+  slideImg.src = `slides/${slide.file}${ASSET_QUERY}`;
   slideImg.alt = `Slide ${i + 1}: ${slide.title}`;
   slideCount.textContent = `Slide ${i + 1} / ${deck.slides.length}`;
   prevBtn.disabled = i === 0;
   nextBtn.disabled = i === deck.slides.length - 1;
   const next = deck.slides[i + 1];
-  if (next) new Image().src = `slides/${next.file}`;
+  if (next) new Image().src = `slides/${next.file}${ASSET_QUERY}`;
   updateDeckUi();
 }
 

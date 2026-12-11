@@ -432,10 +432,18 @@ async function handleChat(req, res) {
   }
 }
 
+// Cloudflare menyimpan .js, .css, dan gambar sampai 4 jam, jadi setelah deploy pengunjung masih
+// mendapat versi lama. Setiap deploy (restart) memberi nomor versi baru di alamat file itu:
+// alamat bernomor boleh disimpan lama, file tanpa nomor selalu dicek ulang.
+const ASSET_VERSION = Date.now().toString(36);
+
 async function serveStatic(req, res) {
   let path;
+  let versioned = false;
   try {
-    path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    const url = new URL(req.url, "http://x");
+    path = decodeURIComponent(url.pathname);
+    versioned = url.searchParams.has("v");
   } catch {
     res.writeHead(400).end();
     return;
@@ -448,8 +456,14 @@ async function serveStatic(req, res) {
   }
   try {
     if (!(await stat(file)).isFile()) throw new Error();
-    const body = await readFile(file);
-    res.writeHead(200, { "Content-Type": MIME[extname(file)] || "application/octet-stream" });
+    let body = await readFile(file);
+    if (file === join(PUBLIC_DIR, "index.html")) {
+      body = body.toString().replace(/(href|src)="((?:app\.js|styles\.css|slides\/[^"]+\.webp))"/g, `$1="$2?v=${ASSET_VERSION}"`);
+    }
+    res.writeHead(200, {
+      "Content-Type": MIME[extname(file)] || "application/octet-stream",
+      "Cache-Control": versioned ? "public, max-age=31536000, immutable" : "no-cache",
+    });
     res.end(body);
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Tidak ditemukan");
