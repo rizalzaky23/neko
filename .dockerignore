@@ -5,3 +5,5 @@
 node_modules
 *.md
 !knowledge/*.md
+piper-venv
+piper-voices

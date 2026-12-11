@@ -7,6 +7,16 @@ services:
     env_file: .env
     environment:
       PORT: "3000"
+      PIPER_URL: http://piper:5000
+    depends_on:
+      - piper
     # Port 3000 di server sudah dipakai aplikasi lain, jadi Neko dibuka di 3010.
     ports:
       - "3010:3000"
+
+  # Suara Neko (Piper). Hanya dipakai Neko lewat jaringan internal, tidak dibuka ke luar.
+  piper:
+    build: ./piper
+    image: neko-piper:latest
+    container_name: neko-piper
+    restart: unless-stopped

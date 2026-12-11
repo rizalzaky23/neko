@@ -23,29 +23,44 @@ Untuk dipakai dari perangkat lain (misalnya tablet di booth), mikrofon hanya dii
 | `NEKO_API_KEY` | API key 9router |
 | `NEKO_MODEL` | Model di 9router. Sudah diuji: `kr/claude-haiku-4.5` (jawaban 1-4 detik) |
 | `PORT` | Port server, bawaan 3000 |
-| `NEKO_TTS_MODEL` | Suara Neko, satu untuk semua. Bawaan: `edge-tts/id-ID-ArdiNeural` |
+| `PIPER_URL` | Alamat server suara Piper, misalnya `http://localhost:5001`. Kalau diisi, semua suara lewat Piper. Di Docker sudah diisi otomatis (`http://piper:5000`) |
+| `NEKO_TTS_MODEL` | Suara Edge lewat 9router bila `PIPER_URL` kosong. Bawaan: `edge-tts/id-ID-ArdiNeural` |
 | `NEKO_TTS_BASE`, `NEKO_TTS_KEY` | Opsional, bila TTS memakai alamat atau key yang berbeda dari jawaban |
 | `NEKO_TTS_SPEED` | Kecepatan bicara, bawaan 1 |
 
 ### Suara
 
-Neko membacakan jawaban dengan suara neural dari 9router (`/audio/speech`). Suaranya satu dan tetap, yaitu `edge-tts/id-ID-ArdiNeural`, dan tidak ada pilihan suara di halaman. Dari suara yang tersedia di 9router, Ardi paling dekat dengan contoh suara Neko di folder `neko-suara`: suara pria dengan nada dasar sekitar 110 Hz.
+Neko bersuara lewat [Piper](https://github.com/OHF-Voice/piper1-gpl) dengan suara Bahasa Indonesia `id_ID-news_tts-medium` (suara wanita). Piper gratis, tanpa API key, jalan di CPU, dan satu kalimat selesai dalam sekitar 0,5 sampai 1 detik. Di server, Piper berjalan di container `piper` (`piper/Dockerfile`), dan modelnya diunduh saat image dibangun.
+
+Menjalankan Piper di laptop, tanpa Docker (butuh Python 3.10 sampai 3.13):
+
+```bash
+python3.12 -m venv piper-venv
+piper-venv/bin/pip install "piper-tts[http]==1.9.0"
+mkdir -p piper-voices && cd piper-voices
+curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx
+curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json
+cd .. && piper-venv/bin/python -m piper_tts.http_server -m piper-voices/id_ID-news_tts-medium.onnx --port 5001
+```
+
+Lalu isi `PIPER_URL=http://localhost:5001` di `.env` dan jalankan `npm start`. Port 5000 di Mac sering dipakai AirPlay, karena itu dipakai 5001. Untuk kembali ke Ardi (Edge lewat 9router), kosongkan atau hapus `PIPER_URL`.
+
+Nada (konstanta `TONE_VOICE` di `public/app.js`, kecepatan Piper di `TONE_SPEEDS` di `server.js`):
+
+| Nada | Kecepatan | Jeda antar kalimat | Keras |
+|---|---|---|---|
+| Malu manja | 0,85 | 650 ms | 80% |
+| Menjelaskan | 1 | 450 ms (900 ms setelah tanya) | 100% |
+| Bentak | 1,35 | 120 ms | 100% |
+
+Piper yang memperlambat dan mempercepat suaranya (`length_scale`), jadi suaranya tetap wajar dan tinggi nadanya tidak bergeser. Setelan Piper lain (`noise_scale`, `noise_w_scale`) sudah dicoba per nada, dan hasilnya tidak mengubah naik-turun suara.
 
 Supaya suaranya tidak tiba-tiba berubah:
 
-- Kalau 9router gagal membuat satu kalimat, server mencoba sekali lagi, lalu halaman juga meminta ulang. Kalau masih gagal, kalimat itu tampil sebagai teks saja. Suara browser tidak pernah menyelip di tengah jawaban.
-- Suara browser hanya dipakai bila server memang tidak punya suara neural, dan kalau begitu dipakai untuk semua kalimat.
-- Diam di awal dan akhir tiap klip Edge TTS dipotong, jadi jeda antar kalimat selalu sama.
-
-Nada dibuat dari suara yang sama, mengikuti contoh di `neko-suara` (konstanta `TONE_VOICE` di `public/app.js`):
-
-| Nada | Kecepatan | Tinggi nada | Jeda antar kalimat | Keras |
-|---|---|---|---|---|
-| Malu manja | 0,9 | sama | 650 ms | 80% |
-| Menjelaskan | 1 | sama | 450 ms (900 ms setelah tanya) | 100% |
-| Bentak | 1,1 | sama | 120 ms | 100% |
-
-Tinggi nada tidak digeser di nada mana pun, karena geseran nada mengubah karakter suara. Warna suara Ardi didekatkan ke contoh suara lewat EQ (`VOICE_EQ` di `public/app.js`), dihitung dari spektrum rata-rata semua rekaman di `neko-suara` dibanding 27 kalimat Ardi: bas 125 Hz dikurangi 9 dB, nada tengah 250 Hz sampai 2 kHz dinaikkan 1 sampai 3 dB, dan nada tinggi 4 sampai 6 kHz dikurangi 2 sampai 3 dB. EQ yang sama dipakai untuk semua nada.
+- Kalau satu kalimat gagal dibuat, server mencoba sekali lagi, lalu halaman juga meminta ulang. Kalau masih gagal, kalimat itu tampil sebagai teks saja. Suara lain tidak pernah menyelip di tengah jawaban.
+- Suara browser hanya dipakai bila server memang tidak punya suara, dan kalau begitu dipakai untuk semua kalimat.
+- Diam di awal dan akhir tiap klip dipotong, jadi jeda antar kalimat selalu sama.
+- EQ `VOICE_EQ` di `public/app.js` hanya untuk Ardi: EQ itu mendekatkan warna suara Ardi ke contoh di `neko-suara`, dan tidak dipakai untuk Piper.
 
 `.env` tidak ikut di-commit.
 
@@ -71,7 +86,7 @@ Naskah tiap slide ada di `public/slides/deck.json` (`file`, `title`, `narration`
 
 ## Deploy ke server
 
-Neko berjalan di server sebagai container Docker `neko` di `/home/rizal/neko`, port 3010 (port 3000 sudah dipakai aplikasi lain). `.env` di server diisi manual dan tidak pernah ikut di-commit.
+Neko berjalan di server sebagai container Docker `neko` di `/home/rizal/neko`, port 3010 (port 3000 sudah dipakai aplikasi lain), ditemani container `neko-piper` untuk suara. Container suara hanya bisa dihubungi Neko dan tidak dibuka ke luar. `.env` di server diisi manual dan tidak pernah ikut di-commit.
 
 Setiap push ke `main` menjalankan `.github/workflows/deploy.yml`: GitHub Actions masuk lewat Cloudflare Tunnel (`ssh.rizalzaky.cloud`), menarik kode terbaru, menjalankan `docker compose up -d --build`, lalu mengecek `/api/health`. Bisa juga dijalankan manual dari tab Actions (Run workflow).
 
@@ -95,7 +110,8 @@ Deploy manual di server: `cd ~/neko && git pull && docker compose up -d --build`
 ## Struktur
 
 ```
-server.js            server Node tanpa dependency: file statis, /api/chat dan /api/tts ke 9router
+server.js            server Node tanpa dependency: file statis, /api/chat ke 9router, /api/tts ke Piper (atau Edge lewat 9router)
+piper/Dockerfile     container suara Piper (Bahasa Indonesia)
 knowledge/           persona dan materi (system prompt)
 public/index.html    halaman Neko
 public/styles.css    gaya, token dari design.md

@@ -30,6 +30,12 @@ const TTS_SPEED_WORKS = process.env.NEKO_TTS_SPEED_WORKS === "true";
 /* Aturan nada dari persona.md. Kata-katanya dibuat model; nada di sini hanya
    menentukan cara jawaban itu dibacakan. */
 const TONE_SPEEDS = { malu: 0.85, menjelaskan: 1.0, bentak: 1.35 };
+
+// Piper (suara Bahasa Indonesia, jalan sendiri di container `piper`). Bila PIPER_URL diisi,
+// semua suara lewat Piper dan Edge/9router tidak dipakai, supaya suaranya tidak berganti.
+// Piper benar-benar menerapkan kecepatan nada (length_scale). noise_scale dan noise_w_scale
+// sudah diuji per nada dan tidak mengubah naik-turun suara, jadi tidak dipakai.
+const PIPER_URL = (process.env.PIPER_URL || "").replace(/\/+$/, "");
 const BENTAK_MARKS = /\bwoi\b|apa-apaan|bukan materi|tanya yang nyambung|\bdiam!/;
 const MALU_MARKS = /\bih\.\.\.|jadi malu|makasih yaa|jangan gitu dong|\bhehe\b/;
 const THANKS_OR_PRAISE = /makasih|terima ?kasih|\b(hebat|lucu|keren|pintar|imut|mantap|bagus|jelas sekali|jelas banget)\b/;
@@ -210,26 +216,46 @@ async function handleTts(req, res) {
   const speed = Number.isFinite(asked) && asked >= 0.5 && asked <= 2 ? asked : TONE_SPEEDS[tone];
 
   try {
-    const key = `${model}|${voice}|${speed}|${text}`;
+    const key = `${PIPER_URL ? "piper" : model}|${voice}|${tone}|${speed}|${text}`;
     let audio = ttsCache.get(key);
     if (!audio) {
-      const parts = await Promise.all(chunkText(text, TTS_CHUNK_CHARS).map((chunk) => synthesize(chunk, model, voice, speed)));
-      audio = Buffer.concat(parts);
+      if (PIPER_URL) {
+        audio = await withRetry(() => synthesizePiper(text, speed));
+      } else {
+        const parts = await Promise.all(chunkText(text, TTS_CHUNK_CHARS).map((chunk) => synthesize(chunk, model, voice, speed)));
+        audio = Buffer.concat(parts);
+      }
       cacheAudio(key, audio);
     }
     res.writeHead(200, {
-      "Content-Type": "audio/mpeg",
+      "Content-Type": PIPER_URL ? "audio/wav" : "audio/mpeg",
       "Content-Length": audio.length,
       "Cache-Control": "no-store",
       "X-Neko-Tone": tone,
       "X-Neko-Speed": String(speed),
-      "X-Neko-Speed-Applied": String(TTS_SPEED_WORKS),
+      "X-Neko-Speed-Applied": String(Boolean(PIPER_URL) || TTS_SPEED_WORKS),
+      "X-Neko-Voice": PIPER_URL ? "piper" : "edge",
     });
     res.end(audio);
   } catch (err) {
     console.error("[neko] tts failed:", err.message);
-    sendJson(res, 502, { error: "Layanan suara tidak bisa dihubungi. Cek 9router dan NEKO_TTS_MODEL." });
+    sendJson(res, 502, {
+      error: PIPER_URL ? "Suara Piper tidak bisa dihubungi. Cek container piper." : "Layanan suara tidak bisa dihubungi. Cek 9router dan NEKO_TTS_MODEL.",
+    });
   }
+}
+
+async function synthesizePiper(text, speed) {
+  const upstream = await fetch(`${PIPER_URL}/synthesize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, length_scale: 1 / speed }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!upstream.ok) throw new Error(`piper ${upstream.status}: ${(await upstream.text().catch(() => "")).slice(0, 120)}`);
+  const audio = Buffer.from(await upstream.arrayBuffer());
+  if (!audio.length) throw new Error("audio kosong");
+  return audio;
 }
 
 // 9router menolak (502) input Edge TTS di atas sekitar 200 karakter, jadi teks
@@ -266,16 +292,20 @@ function chunkText(text, max) {
   return chunks;
 }
 
-// 9router sesekali menjawab 502 untuk satu potongan. Coba sekali lagi sebelum
+// Layanan suara sesekali gagal untuk satu kalimat (9router: 502). Coba sekali lagi sebelum
 // menyerah, karena kalimat yang gagal tidak boleh dibacakan dengan suara lain.
-async function synthesize(input, model, voice, speed = TTS_SPEED) {
+async function withRetry(task) {
   try {
-    return await synthesizeOnce(input, model, voice, speed);
+    return await task();
   } catch (err) {
     if (err.name === "TimeoutError") throw err;
     await new Promise((r) => setTimeout(r, 400));
-    return synthesizeOnce(input, model, voice, speed);
+    return task();
   }
+}
+
+function synthesize(input, model, voice, speed = TTS_SPEED) {
+  return withRetry(() => synthesizeOnce(input, model, voice, speed));
 }
 
 async function synthesizeOnce(input, model, voice, speed) {
@@ -385,5 +415,5 @@ createServer((req, res) => {
 }).listen(PORT, () => {
   console.log(`Neko siap di http://localhost:${PORT}`);
   console.log(`Layanan jawaban: ${API_BASE} | model: ${MODEL || "(belum diisi)"}`);
-  console.log(`Suara neural: ${TTS_BASE} | model/suara: ${TTS_MODEL || "(belum diisi)"}`);
+  console.log(PIPER_URL ? `Suara: Piper di ${PIPER_URL}` : `Suara neural: ${TTS_BASE} | model/suara: ${TTS_MODEL || "(belum diisi)"}`);
 });

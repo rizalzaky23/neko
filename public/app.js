@@ -219,7 +219,8 @@ async function speechBounds(blob) {
   }
 }
 
-// Hasil: { blob, bounds } atau null.
+// Hasil: { blob, bounds, speedApplied, voice } atau null. speedApplied: server (Piper)
+// sudah memakai kecepatan nada, jadi halaman tidak mempercepat lagi.
 function ttsBlob(text, tone = "menjelaskan") {
   const key = `${tone}|${text}`;
   if (!blobCache.has(key)) {
@@ -234,7 +235,12 @@ function ttsBlob(text, tone = "menjelaskan") {
         if (!res?.ok) return null;
         const blob = await res.blob();
         if (!blob.size) return null;
-        return { blob, bounds: await speechBounds(blob) };
+        return {
+          blob,
+          bounds: await speechBounds(blob),
+          speedApplied: res.headers.get("X-Neko-Speed-Applied") === "true",
+          voice: res.headers.get("X-Neko-Voice"),
+        };
       })
       .catch(() => null);
     request.then((audio) => {
@@ -273,17 +279,18 @@ function stopVoice() {
   pending?.(false);
 }
 
-function playBlob({ blob, bounds }, tone, rate) {
+function playBlob({ blob, bounds, speedApplied, voice }, tone, rate) {
   const tv = TONE_VOICE[tone] || TONE_VOICE.menjelaskan;
   return new Promise((resolve) => {
     finishCurrent = resolve;
     audioUrl = URL.createObjectURL(blob);
     audioEl = new Audio(audioUrl);
     audioEl.preservesPitch = !tv.shift;
-    audioEl.playbackRate = rate ?? tv.rate; // di-set ulang tiap kalimat, sebelum play()
+    audioEl.playbackRate = rate ?? (speedApplied ? 1 : tv.rate); // di-set ulang tiap kalimat, sebelum play()
     audioEl.volume = tv.volume;
     // Hanya lewat EQ bila konteksnya berjalan; konteks yang tertahan membuat audio senyap.
-    if (eqCtx?.state === "running") eqCtx.createMediaElementSource(audioEl).connect(eqInput);
+    // VOICE_EQ dihitung khusus untuk Ardi, jadi tidak dipakai untuk suara Piper.
+    if (voice === "edge" && eqCtx?.state === "running") eqCtx.createMediaElementSource(audioEl).connect(eqInput);
     audioEl.onended = () => resolve(true);
     audioEl.onerror = () => resolve(false);
     if (bounds) {
