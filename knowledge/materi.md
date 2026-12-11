@@ -3,8 +3,9 @@
 Dua sumber:
 - [CANVA] Slide presentasi "Metode Survey dan Pengolahan Data" (17 halaman).
 - [COLAB] Notebook Google Colab "riset_CBL baru 1" (regresi jalur, uji Sobel, SEM semopy, dan bootstrap untuk 3 hipotesis).
+- [LAPORAN] PDF "Laporan Analisis SEM Riset CBL 3 Hipotesis" (6 halaman, disusun 11 Desember 2026 dari Colab dan spreadsheet datanya).
 
-Catatan versi (WAJIB): notebook Colab sudah diperbarui menjadi 3 hipotesis dan ketiganya DITOLAK menurut bootstrap (lihat bagian [COLAB]). Bagian [CANVA] di bawah masih dari slide versi lama (H1-H7, beberapa "diterima"). Untuk pertanyaan tentang hipotesis, hasil uji hipotesis, atau kesimpulan penelitian, jawab memakai bagian [COLAB] terbaru. Bagian [CANVA] tetap dipakai untuk judul, anggota, latar belakang, profil responden, outer loading, dan keterbatasan.
+Catatan versi (WAJIB): notebook Colab sudah diperbarui menjadi 3 hipotesis dan ketiganya DITOLAK menurut bootstrap (lihat bagian [COLAB]). Bagian [CANVA] di bawah masih dari slide versi lama (H1-H7, beberapa "diterima"). Untuk pertanyaan tentang hipotesis, hasil uji hipotesis, atau kesimpulan penelitian, jawab memakai bagian [COLAB] dan [LAPORAN] terbaru. Bagian [CANVA] tetap dipakai untuk judul, anggota, latar belakang, profil responden, outer loading, dan keterbatasan.
 
 ---
 
@@ -44,7 +45,7 @@ Penelitian ini menguji pengaruh kompetensi digital (X1) dan intensitas media sos
 - 99 responden valid (100% Angkatan 2025)
 - 55 laki-laki (55,6%), 44 perempuan (44,4%)
 - 107 responden awal disaring dengan varians 38 butir (> 0,30); 8 responden dikeluarkan.
-- Grafik "Platform media sosial utama (n = 99)": kategori 1.0 = 48, 2.0 = 42, 3.0 = 7, 4.0 = 1, 5.0 = 1. Label kategori di grafik hanya angka. Slide 15 menyebut 90,9% TikTok & Instagram dan LinkedIn 1,0%; urutan nama platform per kategori tidak dituliskan di grafik.
+- Grafik "Platform media sosial utama (n = 99)": kategori 1.0 = 48, 2.0 = 42, 3.0 = 7, 4.0 = 1, 5.0 = 1. Label kategori di grafik slide hanya angka. Nama platformnya ada di [LAPORAN]: TikTok 48 (48,5%), Instagram 42 (42,4%), YouTube 7 (7,1%), LinkedIn 1 (1,0%), X (Twitter) 1 (1,0%).
 
 ## [CANVA] Slide 7 (hal. 6): Statistik deskriptif variabel (skala 1-5)
 
@@ -220,3 +221,48 @@ Ketiga CI memuat angka nol, jadi ketiga hipotesis ditolak.
 - Regresi OLS dan uji Sobel memberi hasil berbeda untuk H1 dan H3 (keduanya signifikan di sana). Bila ditanya, sebutkan bahwa notebook memakai bootstrap sebagai keputusan akhir, dan regresi/Sobel adalah analisis pendukung.
 - Hipotesis ditolak berarti pengaruhnya belum terbukti signifikan pada sampel 99 responden ini, bukan terbukti tidak ada.
 - Notebook memunculkan peringatan teknis semopy saat bootstrap ("divide by zero", "Fisher Information Matrix is not PD"); proses tetap selesai.
+
+---
+
+## [LAPORAN] Laporan Analisis SEM Riset CBL, 3 hipotesis
+
+Sumber laporan: Google Colab "riset_CBL baru 1" dan spreadsheet Data_Per_Dimensi_Kelompok_Hebat. Uji hipotesis: bootstrap 5.000 resample.
+
+Ringkasan: sampel valid 99 (dari 107; 8 dikeluarkan karena var_butir <= 0,30, jawabannya seragam: R010, R012, R017, R022, R026, R034, R045, R096). H1 mediasi X1 = 0,262 ditolak; H2 mediasi X2 = 0,040 ditolak; H3 M -> Y = 0,380 ditolak.
+
+1. Profil & deskriptif: seluruh responden angkatan 2025; laki-laki 55 (55,6%), perempuan 44 (44,4%). Platform utama: TikTok 48 (48,5%), Instagram 42 (42,4%), YouTube 7 (7,1%), LinkedIn 1 (1,0%), X (Twitter) 1 (1,0%); 90,9% TikTok atau Instagram.
+
+| Kode | Variabel | Jumlah butir | Mean | SD | Peran |
+|---|---|---|---|---|---|
+| X1 | Kompetensi digital | 12 | 3,864 | 0,493 | Independen |
+| X2 | Intensitas media sosial | 7 | 3,159 | 0,690 | Independen |
+| M | Efikasi diri karier | 8 | 3,953 | 0,582 | Mediasi |
+| Y | Keyakinan keputusan karier | 9 | 3,734 | 0,591 | Dependen |
+
+X1 memakai 12 butir karena KD5 dan KD12 dikeluarkan.
+
+2. Reliabilitas & validitas: alpha X1 0,744 (14 butir) dan 0,756 setelah KD5 dan KD12 dibuang (12 butir); X2 0,728; M 0,842; Y 0,808. Butir tidak valid hanya KD5 (0,129) dan KD12 (0,123), di bawah r tabel 0,198. Setelah keduanya dibuang, semua butir X1 valid (r 0,246 sampai 0,565).
+Uji asumsi regresi (14 butir / 12 butir): normalitas Shapiro-Wilk persamaan M 0,061 / 0,027, persamaan Y 0,107 / 0,152 (kriteria p > 0,05). Breusch-Pagan M 0,222 / 0,190, Y 0,013 / 0,008 (kriteria p > 0,05; persamaan Y tidak memenuhi). VIF variabel 1,00-1,43 (aman, < 10).
+
+3. Model pengukuran: loading M dan Y 0,65-0,88 (valid). X1.4 0,373 dan X1.5 0,466 di bawah 0,50. X2 Heywood case (X2.1 = 1,000; X2.2 = 0,368, p = 0,463). VIF indikator 1,283-2,753. AVE: X1 0,31; X2 0,57; M 0,60; Y 0,47 (batas 0,50).
+
+4. Koefisien jalur terstandar (ML; DWLS dihitung ulang dari data, tidak ada di Colab):
+| Jalur | beta ML | p ML | beta DWLS | p DWLS | Uji ML |
+|---|---|---|---|---|---|
+| a1 X1 -> M | 0,690 | < 0,001 | 0,651 | < 0,001 | Signifikan |
+| a2 X2 -> M | 0,105 | 0,553 | 0,172 | 0,149 | Tidak signifikan |
+| b M -> Y | 0,380 | 0,034 | 0,401 | 0,031 | Signifikan |
+| c1 X1 -> Y | 0,454 | 0,026 | 0,417 | 0,035 | Signifikan |
+| c2 X2 -> Y | -0,026 | 0,806 | 0,035 | 0,728 | Tidak signifikan |
+
+5. Uji hipotesis bootstrap (percentile, 5.000 resample, seed 42, semua berhasil; diterima bila 95% CI tidak memuat nol dan estimasi positif):
+- H1 kompetensi digital -> keyakinan keputusan karier melalui efikasi diri: 0,262, CI [-0,029; 0,887], ditolak.
+- H2 intensitas media sosial -> keyakinan keputusan karier melalui efikasi diri: 0,040, CI [-0,063; 0,271], ditolak.
+- H3 efikasi diri -> keyakinan keputusan karier: 0,380, CI [-0,027; 1,074], ditolak.
+Temuan: jalur M -> Y signifikan pada uji ML (p = 0,034) tetapi tidak pada bootstrap; keputusan H3 mengikuti bootstrap, sesuai Colab.
+Keterbatasan: X2 hanya 2 indikator dan mengalami Heywood case, jadi pengukurannya lemah. Hipotesis ditolak berarti pengaruhnya belum terbukti pada sampel ini, bukan terbukti tidak ada. Riset lanjutan perlu sampel lebih banyak dan X2 dengan 3-4 indikator.
+Pembanding regresi OLS dan uji Sobel (efek, p): H1 0,283 (< 0,001) di Colab 14 butir, 0,249 (< 0,001) dihitung ulang 12 butir; H2 0,049 (0,131) dan 0,050 (0,119); H3 0,417 (< 0,001) dan 0,413 (< 0,001). Bootstrap SEM: ketiganya ditolak.
+
+6. Catatan laporan: OLS dan Sobel menyatakan H1 dan H3 signifikan, bootstrap SEM tidak; laporan mengikuti bootstrap. Laporan dan Colab tidak menulis alasan statistik memilih bootstrap; jangan mengarang alasannya. Cukup katakan keputusan akhir mengikuti bootstrap, sesuai notebook Colab. Solusi ML kemungkinan optimum lokal: ada solusi dengan chi² lebih kecil (93,02 vs 95,90, df 59) dengan a1 0,647, a2 0,164, b 0,355.
+Asal angka: deskriptif, alpha, korelasi butir, OLS, Sobel, uji asumsi dari Colab; koefisien SEM, diagram jalur, dan CI dari Colab; profil responden, VIF indikator, DWLS, dan angka 12 butir dihitung ulang dari spreadsheet (tidak ada di Colab).
+
