@@ -5,7 +5,7 @@ Dua sumber:
 - [COLAB] Notebook Google Colab "riset_CBL baru 1" (regresi jalur, uji Sobel, SEM semopy, dan bootstrap untuk 3 hipotesis).
 - [LAPORAN] PDF "Laporan Analisis SEM Riset CBL 3 Hipotesis" (6 halaman, disusun 11 Desember 2026 dari Colab dan spreadsheet datanya).
 
-Catatan versi (WAJIB): notebook Colab sudah diperbarui menjadi 3 hipotesis dan ketiganya DITOLAK menurut bootstrap (lihat bagian [COLAB]). Bagian [CANVA] di bawah masih dari slide versi lama (H1-H7, beberapa "diterima"). Untuk pertanyaan tentang hipotesis, hasil uji hipotesis, atau kesimpulan penelitian, jawab memakai bagian [COLAB] dan [LAPORAN] terbaru. Bagian [CANVA] tetap dipakai untuk judul, anggota, latar belakang, profil responden, outer loading, dan keterbatasan.
+Catatan versi (WAJIB): notebook Colab sudah diperbarui menjadi 3 hipotesis dan ketiganya DITOLAK menurut bootstrap (lihat bagian [COLAB]). Bagian [CANVA] di bawah masih dari slide versi lama (H1-H7, beberapa "diterima"). Untuk pertanyaan tentang hipotesis, hasil uji hipotesis, atau kesimpulan penelitian, jawab memakai bagian [COLAB] dan [LAPORAN] terbaru. Bagian [CANVA] tetap dipakai untuk judul, anggota, latar belakang, profil responden, outer loading, dan keterbatasan. Materi TIDAK menulis alasan memilih bootstrap (misalnya "lebih robust" atau "lebih konservatif"); bila ditanya kenapa hasil ML/Sobel berbeda dengan bootstrap, sebutkan saja bahwa keputusan akhir mengikuti bootstrap sesuai notebook Colab, tanpa menambah alasan.
 
 ---
 
