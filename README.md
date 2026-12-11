@@ -67,10 +67,10 @@ Supaya suaranya tidak tiba-tiba berubah:
 
 ## Mode presentasi
 
-Slide tampil di panggung dan Neko berdiri di depannya. Tekan **Mulai presentasi**, lalu Neko membawakan ke-17 slide satu per satu. Teks yang sedang diucapkan tampil di gelembung.
+Slide tampil di panggung dan Neko berdiri di depannya. Tekan **Mulai presentasi**, lalu Neko membawakan ke-18 slide satu per satu. Teks yang sedang diucapkan tampil di gelembung.
 
 - Kalau pengunjung bertanya (lewat mikrofon, ketikan, atau contoh pertanyaan), presentasi berhenti. Neko menjawab dengan konteks slide yang sedang tampil, berkata "Baik, kita lanjutkan presentasinya.", lalu melanjutkan dari kalimat tempat ia terpotong. Kalau jawaban dihentikan atau gagal, presentasi lanjut sendiri setelah 15 detik.
-- **Ulangi otomatis** (aktif sejak awal): setelah slide 17, presentasi kembali ke slide 1. Cocok untuk booth tanpa penjaga.
+- **Ulangi otomatis** (aktif sejak awal): setelah slide 18, presentasi kembali ke slide 1. Cocok untuk booth tanpa penjaga.
 - **Layar penuh**: slide dan Neko saja, untuk proyektor atau TV.
 - Panah kiri dan kanan di keyboard mengganti slide.
 
@@ -83,7 +83,7 @@ Tempo dan intonasi: 9router mengabaikan `speed`, `rate`, `pitch`, dan SSML untuk
 
 Server mengubah angka dan simbol menjadi ucapan sebelum dikirim ke TTS. Contohnya, "0,690" dibaca "nol koma enam sembilan nol", "58,7%" dibaca "lima puluh delapan koma tujuh persen", "β" jadi "beta", "−0,026" jadi "minus...", dan "VIF" dieja per huruf. Teks di layar tidak berubah. Audio yang sudah pernah dibuat disimpan di memori server, jadi putaran kedua presentasi tidak meminta ulang ke 9router.
 
-Naskah tiap slide ada di `public/slides/deck.json` (`file`, `title`, `narration`). Gambar slide (`slide-01.webp` sampai `slide-17.webp`) dirender dari PDF Canva. Kalau slide berubah, ekspor ulang gambarnya dan sesuaikan naskahnya.
+Naskah tiap slide ada di `public/slides/deck.json` (`file`, `title`, `narration`). Gambar slide (`slide-01.webp` sampai `slide-18.webp`) dirender dari PDF Canva. Kalau slide berubah, ekspor ulang gambarnya dan sesuaikan naskahnya.
 
 ## Deploy ke server
 

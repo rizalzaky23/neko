@@ -31,12 +31,15 @@
   },
   {
     "file": "slide-04.webp",
-    "title": "Latar belakang dan fokus penelitian",
+    "title": "Latar belakang & fokus penelitian",
     "narration": [
-      "Jadi, apa yang kami uji?",
-      "Kami menguji pengaruh kompetensi digital, X1, dan intensitas media sosial, X2, terhadap keyakinan keputusan karier, Y.",
-      "Pengaruh itu kami lihat lewat dua jalur: secara langsung, dan melalui efikasi diri karier, M.",
-      "Respondennya adalah mahasiswa Sistem Informasi UPN Veteran Yogyakarta angkatan 2025."
+      "Fokus penelitian kami adalah pengaruh kompetensi digital dan intensitas media sosial terhadap keyakinan keputusan karier.",
+      "Pengaruh itu diuji secara langsung maupun melalui efikasi diri karier sebagai mediator.",
+      "Ada tiga hipotesis yang diuji dengan bootstrap.",
+      "H1, kompetensi digital memengaruhi keyakinan keputusan karier melalui efikasi diri.",
+      "H2, intensitas media sosial memengaruhi keyakinan keputusan karier melalui efikasi diri.",
+      "Dan H3, efikasi diri memengaruhi keyakinan keputusan karier secara langsung.",
+      "Respondennya mahasiswa Sistem Informasi UPN Veteran Yogyakarta angkatan 2025."
     ]
   },
   {
@@ -45,138 +48,146 @@
     "narration": [
       "Sebelum masuk ke detail, ini ringkasan hasilnya.",
       "Sampel valid kami 99 responden, dari 107 respons awal.",
-      "Total efek kompetensi digital terhadap keyakinan keputusan karier sebesar 0,716, dan signifikan.",
-      "Efek mediasinya 0,262, marginal pada taraf 10%.",
-      "Model ini menjelaskan 58,7% variasi keyakinan keputusan karier.",
-      "Intinya: kompetensi digital dan efikasi diri karier berperan penting, sedangkan intensitas media sosial tidak berpengaruh signifikan."
+      "Jalur kompetensi digital ke efikasi diri sebesar 0,690, dan signifikan pada uji ML.",
+      "Efek mediasi kompetensi digital sebesar 0,262, tetapi interval kepercayaannya memuat nol, sehingga ditolak.",
+      "Hasil akhirnya, nol dari tiga hipotesis diterima pada bootstrap 5.000 resample.",
+      "Intensitas media sosial juga tidak berpengaruh signifikan."
     ]
   },
   {
     "file": "slide-06.webp",
     "title": "Profil responden",
     "narration": [
-      "Siapa responden kami?",
-      "Ada 99 responden valid, seluruhnya angkatan 2025.",
-      "Terdiri dari 55 laki-laki dan 44 perempuan.",
-      "Data awal berjumlah 107 responden, lalu kami saring berdasarkan varians 38 butir jawaban, sehingga 8 responden dikeluarkan.",
-      "Grafik di sebelah kanan menunjukkan sebaran platform media sosial utama responden."
+      "Sekarang kita lihat profil respondennya.",
+      "Ada 99 responden valid, seluruhnya angkatan 2025: 55 laki-laki dan 44 perempuan.",
+      "Awalnya ada 107 responden, lalu 8 dikeluarkan karena varians jawabannya terlalu kecil.",
+      "Platform media sosial utama mereka adalah TikTok dengan 48 orang dan Instagram dengan 42 orang.",
+      "Sisanya YouTube 7 orang, serta LinkedIn dan X masing-masing satu orang."
     ]
   },
   {
     "file": "slide-07.webp",
     "title": "Statistik deskriptif variabel",
     "narration": [
-      "Sekarang statistik deskriptifnya, dengan skala satu sampai lima.",
-      "Skor tertinggi ada pada efikasi diri karier, dengan rata-rata 3,997.",
-      "Disusul kompetensi digital, 3,944, lalu keyakinan keputusan karier, 3,734.",
-      "Sedangkan intensitas media sosial paling rendah, yaitu 3,258."
+      "Ini statistik deskriptif keempat variabel, dengan skala 1 sampai 5.",
+      "Efikasi diri karier memiliki rata-rata tertinggi, 3,953, disusul kompetensi digital 3,864.",
+      "Keyakinan keputusan karier rata-ratanya 3,734.",
+      "Intensitas media sosial paling rendah, yaitu 3,159.",
+      "Kompetensi digital diukur dengan 12 butir, karena butir KD5 dan KD12 dikeluarkan setelah dinyatakan tidak valid."
     ]
   },
   {
     "file": "slide-08.webp",
-    "title": "Evaluasi model pengukuran: outer loading",
+    "title": "Reliabilitas & validitas butir",
     "narration": [
-      "Berikutnya, kita evaluasi model pengukurannya.",
-      "Indikator efikasi diri dan keyakinan keputusan karier memiliki loading 0,65 sampai 0,88, artinya validitas konvergennya kuat.",
-      "Ada dua indikator kompetensi digital, X1.4 dan X1.5, yang loadingnya di bawah batas 0,50.",
-      "Dan pada konstruk intensitas media sosial terjadi Heywood case: X2.1 sebesar 1,000, sedangkan X2.2 hanya 0,368."
+      "Berikutnya reliabilitas dan validitas butir.",
+      "Cronbach alpha semua variabel di atas 0,70: kompetensi digital 0,744, intensitas media sosial 0,728, efikasi diri 0,842, dan keyakinan keputusan karier 0,808.",
+      "Dua butir kompetensi digital, KD5 dan KD12, berada di bawah r tabel 0,198, jadi tidak valid.",
+      "Setelah keduanya dibuang, alpha kompetensi digital naik menjadi 0,756, dan semua butirnya valid."
     ]
   },
   {
     "file": "slide-09.webp",
-    "title": "Uji multikolinearitas (VIF)",
+    "title": "Uji asumsi regresi",
     "narration": [
-      "Lalu, apakah ada multikolinearitas?",
-      "Nilai VIF seluruh prediktor berada di rentang 1,283 sampai 2,753.",
-      "Semuanya jauh di bawah batas aman 5,0.",
-      "Jadi, model kami bebas multikolinearitas."
+      "Lalu uji asumsi regresi.",
+      "Multikolinearitas aman di semua model, dengan VIF jauh di bawah 10.",
+      "Ada dua catatan.",
+      "Normalitas persamaan efikasi diri dengan 12 butir tidak terpenuhi, dengan p 0,027.",
+      "Dan persamaan keyakinan keputusan karier menunjukkan heteroskedastisitas pada uji Breusch-Pagan."
     ]
   },
   {
     "file": "slide-10.webp",
-    "title": "Diagram jalur model struktural",
+    "title": "Evaluasi model pengukuran: outer loading",
     "narration": [
-      "Inilah diagram jalur model strukturalnya.",
-      "Garis hijau menandakan jalur yang signifikan, sedangkan garis abu-abu putus-putus tidak signifikan.",
-      "Jalur terkuat adalah kompetensi digital ke efikasi diri karier, dengan koefisien 0,690.",
-      "Efikasi diri ke keyakinan keputusan karier sebesar 0,380, dan jalur langsung kompetensi digital ke keyakinan karier 0,454.",
-      "Sementara dua jalur dari intensitas media sosial, 0,105 dan −0,026, tidak signifikan."
+      "Kita masuk ke evaluasi model pengukuran.",
+      "Indikator efikasi diri dan keyakinan keputusan karier memiliki loading 0,65 sampai 0,88.",
+      "Pada kompetensi digital, X1.4 dan X1.5 berada di bawah batas 0,50, dan AVE-nya hanya 0,31.",
+      "Konstruk intensitas media sosial mengalami Heywood case: X2.1 sebesar 1,000 dan X2.2 hanya 0,368."
     ]
   },
   {
     "file": "slide-11.webp",
-    "title": "Hasil uji hipotesis struktural",
+    "title": "Diagram jalur model struktural",
     "narration": [
-      "Hasil uji hipotesisnya bisa Teman-teman lihat pada tabel ini.",
-      "H1, H3, dan H4 diterima. H2 dan H5 ditolak.",
-      "Kami menguji dengan dua estimator, ML dan DWLS, dan keduanya memberi keputusan yang sama untuk kelima jalur.",
-      "Satu catatan penting: H4 signifikan pada uji struktural, tetapi tidak pada bootstrap, yang akan kita lihat berikutnya."
+      "Inilah diagram jalur model strukturalnya.",
+      "Garis hijau menandakan jalur yang signifikan pada uji ML, sedangkan garis abu-abu putus-putus tidak signifikan.",
+      "Jalur terkuat adalah kompetensi digital ke efikasi diri karier, dengan koefisien 0,690.",
+      "Efikasi diri ke keyakinan keputusan karier sebesar 0,380, dan jalur langsung kompetensi digital ke keyakinan karier 0,454.",
+      "Dua jalur dari intensitas media sosial, 0,105 dan −0,026, tidak signifikan."
     ]
   },
   {
     "file": "slide-12.webp",
-    "title": "Prosedur uji mediasi (bootstrap)",
+    "title": "Koefisien jalur struktural",
     "narration": [
-      "Untuk menguji mediasi, kami memakai percentile bootstrap.",
-      "Sebanyak 5.000 resample dengan seed 42, dan seluruh 5.000 resample berhasil konvergen.",
-      "Sebuah efek dinyatakan signifikan pada α 5% bila interval kepercayaan 95%-nya tidak memuat angka nol.",
-      "Efek tidak langsung dihitung sebagai a kali b, dan total efek sebagai a kali b ditambah c."
+      "Tabel ini merinci koefisien kelima jalur.",
+      "Estimator ML dan DWLS memberi keputusan yang sama untuk semua jalur.",
+      "Tiga jalur signifikan: kompetensi digital ke efikasi diri, efikasi diri ke keyakinan karier, dan kompetensi digital langsung ke keyakinan karier.",
+      "Pengaruh tidak langsung melalui mediasi diuji terpisah dengan bootstrapping."
     ]
   },
   {
     "file": "slide-13.webp",
-    "title": "Hasil bootstrapping efek mediasi, langsung, dan total",
+    "title": "Prosedur uji hipotesis (bootstrap)",
     "narration": [
-      "Dan inilah hasil bootstrapping-nya.",
-      "Total efek kompetensi digital sebesar 0,716 dan signifikan, dengan p 0,007.",
-      "Mediasi H6 sebesar 0,262 dengan p 0,068, sehingga marginal pada α 10%.",
-      "Efek langsung H4 di sini tidak signifikan, dengan p 0,158.",
-      "Seluruh efek dari intensitas media sosial, baik langsung, tidak langsung, maupun total, tidak signifikan."
+      "Begini prosedur uji hipotesisnya.",
+      "Kami memakai percentile bootstrap dengan 5.000 resample dan seed 42, dan semua resample berhasil diproses.",
+      "Hipotesis diterima bila interval kepercayaan 95% tidak memuat nol dan estimasinya positif.",
+      "Efek tidak langsung dihitung dari perkalian jalur a dan b."
     ]
   },
   {
     "file": "slide-14.webp",
-    "title": "Temuan utama mediasi (H6 dan H7)",
+    "title": "Hasil uji hipotesis (bootstrap)",
     "narration": [
-      "Apa artinya?",
-      "Untuk kompetensi digital, jalur a1 dan b sama-sama signifikan, dan VAF mediasinya 36,6%.",
-      "Mediasi H6 marginal, karena interval kepercayaannya tipis melewati nol.",
-      "Untuk intensitas media sosial, H7 ditolak.",
-      "Kesimpulannya: pengaruh kompetensi digital cenderung tersalur melalui efikasi diri karier, sedangkan media sosial tidak."
+      "Dan inilah hasil uji hipotesisnya.",
+      "H1, mediasi kompetensi digital, sebesar 0,262 dengan interval −0,029 sampai 0,887. Ditolak.",
+      "H2, mediasi intensitas media sosial, sebesar 0,040 dengan interval −0,063 sampai 0,271. Ditolak.",
+      "H3, efikasi diri ke keyakinan keputusan karier, sebesar 0,380 dengan interval −0,027 sampai 1,074. Juga ditolak.",
+      "Ditolak di sini berarti pengaruhnya belum terbukti pada sampel ini, bukan terbukti tidak ada."
     ]
   },
   {
     "file": "slide-15.webp",
-    "title": "Pembahasan dan implikasi hasil",
+    "title": "Pembanding: bootstrap SEM vs OLS & Sobel",
     "narration": [
-      "Dari hasil ini, ada tiga poin pembahasan.",
-      "Pertama, kompetensi digital menentukan. Pengaruhnya positif signifikan terhadap efikasi diri karier, dengan β 0,690.",
-      "Kedua, efikasi diri menjadi jembatan menuju keyakinan keputusan karier, dengan β 0,380.",
-      "Ketiga, intensitas bukan kunci. 90,9% responden memakai TikTok dan Instagram, dan LinkedIn hanya 1,0%.",
-      "Namun intensitas media sosial tidak berpengaruh signifikan.",
-      "Implikasinya: kualitas kompetensi digital, bukan sekadar lamanya bermedia sosial, yang menopang kesiapan karier."
+      "Sebagai pembanding, kami juga menguji dengan regresi OLS dan uji Sobel.",
+      "Di sana, H1 dan H3 signifikan, sedangkan H2 tetap tidak signifikan.",
+      "Supaya konsisten, keputusan akhir kami mengikuti satu metode, yaitu bootstrap SEM."
     ]
   },
   {
     "file": "slide-16.webp",
-    "title": "Keterbatasan dan rekomendasi riset",
+    "title": "Pembahasan & implikasi hasil",
     "narration": [
-      "Tentu, penelitian ini punya keterbatasan.",
-      "Sampel valid hanya 99 dari 107 respons, sehingga standard error bootstrap melebar.",
-      "Konstruk X2 hanya punya dua indikator dan mengalami Heywood case, dan indikator X1.4 serta X1.5 memiliki loading di bawah 0,50.",
-      "Karena itu, kami merekomendasikan tiga hal.",
-      "Menambah ukuran sampel, mengembangkan indikator X2 menjadi tiga sampai empat dimensi, dan meninjau ulang butir X1.4 dan X1.5."
+      "Apa artinya hasil ini?",
+      "Kompetensi digital berpengaruh positif terhadap efikasi diri dan keyakinan keputusan karier pada uji ML, tetapi mediasinya belum terbukti pada bootstrap.",
+      "Efikasi diri juga berpengaruh pada uji ML, namun interval bootstrap-nya memuat nol.",
+      "Sementara intensitas media sosial, yang 90,9% didominasi TikTok dan Instagram, tidak signifikan.",
+      "Implikasinya: bukti terkuat ada pada kompetensi digital, bukan pada intensitas media sosial."
     ]
   },
   {
     "file": "slide-17.webp",
+    "title": "Keterbatasan & rekomendasi riset",
+    "narration": [
+      "Penelitian ini tentu punya keterbatasan.",
+      "Sampel valid hanya 99 responden, sehingga interval bootstrap melebar.",
+      "Intensitas media sosial hanya punya dua indikator dan mengalami Heywood case.",
+      "Beberapa butir kompetensi digital juga lemah, dan model SEM masih memuat KD5 dan KD12.",
+      "Rekomendasi kami: menambah sampel, mengembangkan indikator media sosial menjadi 3 sampai 4 dimensi, meninjau ulang butir yang lemah, dan menetapkan bootstrap SEM sebagai satu metode keputusan."
+    ]
+  },
+  {
+    "file": "slide-18.webp",
     "title": "Kesimpulan",
     "narration": [
       "Sebagai penutup, ada tiga kesimpulan.",
-      "Pertama, kompetensi digital berpengaruh positif signifikan terhadap efikasi diri karier dan keyakinan keputusan karier.",
-      "Efikasi diri karier sendiri juga berpengaruh positif signifikan terhadap keyakinan keputusan karier.",
-      "Kedua, intensitas media sosial tidak berpengaruh signifikan terhadap keduanya.",
-      "Ketiga, mediasi kompetensi digital bersifat marginal, sedangkan mediasi intensitas media sosial tidak signifikan.",
+      "Pertama, pada uji ML, kompetensi digital berpengaruh positif signifikan terhadap efikasi diri dan keyakinan keputusan karier, dan efikasi diri berpengaruh positif terhadap keyakinan keputusan karier.",
+      "Kedua, pada bootstrap 5.000 resample, ketiga hipotesis ditolak karena interval kepercayaannya memuat nol.",
+      "Ketiga, intensitas media sosial tidak berpengaruh signifikan, baik langsung maupun melalui mediasi.",
       "Terima kasih atas perhatian Teman-teman.",
       "Kalau ada pertanyaan, silakan tekan tombol bicara, dan saya akan menjawabnya."
     ]
